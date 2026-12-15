@@ -464,6 +464,12 @@
   function route(){
     const key=location.hash.slice(1);
     if(key==="demo"){play(true);return}
+    if(key==="samples"&&survey.log>=0){
+      survey.log=-1;change(2,true);M.fly(close(),0);return;
+    }
+    if(key==="free"&&solution){
+      solution=false;free=null;change(1,true);M.fly(M.start,0);return;
+    }
     if(key==="pearl"){free=null;solution=false;change(1,true);M.fly(pearl,0)}
     else if(key==="log"){survey.log=0;change(2,true);M.fly(target(),0)}
     else if(key==="nemo"){solution=true;free=null;change(1,true);M.fly(close(),0)}
