@@ -1,11 +1,12 @@
 # OceanSeek · 寻海
 
-[玩一局](https://treehaol.github.io/OceanSeek/) · [算法寻海](https://treehaol.github.io/OceanSeek/#algorithm) · [尼莫点的水样](https://treehaol.github.io/OceanSeek/#samples) · [全球海洋塑料存量](https://treehaol.github.io/OceanSeek/#plastic) · [52 秒课堂演示](https://treehaol.github.io/OceanSeek/#demo)
+[玩一局](https://treehaol.github.io/OceanSeek/) · [算法寻海](https://treehaol.github.io/OceanSeek/#algorithm) · [尼莫点的水样](https://treehaol.github.io/OceanSeek/#samples) · [全球海洋塑料存量](https://treehaol.github.io/OceanSeek/#plastic) · [52 秒演示](https://treehaol.github.io/OceanSeek/#demo)
 
 图寻是看图猜地点。寻海把玩法倒过来：给你一颗地球，找一片离陆地最远的海。
 
 [寻海目录](https://treehaol.github.io/OceanSeek/?p=guide)按汇报顺序收录游戏、算法演示、调查地图和六篇图文。也可以从网页右上角的书本图标进入。
 
+* [洋流模拟](https://treehaol.github.io/OceanSeek/?p=currents)：查看整个太平洋，或放大日本、澳大利亚附近的洋流。可以暂停、拖动进度，降到半速或四分之一速。片段取自 [NASA 科学可视化工作室的 ECCO-2 模拟](https://svs.gsfc.nasa.gov/5479/)，制作：Greg Shirah、Horace Mitchell。
 * [渔船回港](https://treehaol.github.io/OceanSeek/?p=port)与[手机壳溯源](https://treehaol.github.io/OceanSeek/?p=trace)：从浙江台州渔民带回港的旧网，到大陈岛回收的一批塑料。
 * [一套光盘和尼莫点](https://treehaol.github.io/OceanSeek/?p=code)与[船上的三层滤网](https://treehaol.github.io/OceanSeek/?p=filter)：读卢卡泰拉公开的 C 程序片段，了解环球帆船赛的采水方法。
 * [摄影师与作品](https://treehaol.github.io/OceanSeek/?p=photo)与[仔鱼胃里的碎片和细丝](https://treehaol.github.io/OceanSeek/?p=fish)：查看夏威夷岛近海的采样故事、摄影作品和仔鱼解剖结果。图文页使用本站绘制的示意图，原始照片、视频和报道通过外链查看。
@@ -57,11 +58,12 @@
 
 ## 操作和离线运行
 
-拖动旋转，滚轮或双指缩放。键盘 1、2、3 切换模式。选中地球仪后，用方向键旋转，加减号缩放，Enter 在球心落点。Esc 退出课堂演示并回到原来的位置。
+拖动旋转，滚轮或双指缩放。键盘 1、2、3 切换模式。选中地球仪后，用方向键旋转，加减号缩放，Enter 在球心落点。Esc 退出演示并回到原来的位置。
 
 整个网站是静态文件。下载仓库 ZIP 并完整解压，打开 `index.html` 即可离线使用。在线版从 GitHub Pages 的 main 分支根目录发布。
 
-* 地球影像：[NASA Earth Observatory, Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)，2004 年 8 月地形和海底地貌版。首屏为 5400 × 2700 底图，放大后按需载入 10800 × 5400 和 43200 × 21600 两级分片。WebGL 2 和 Canvas 2D 均可显示。
+* 地球影像：[NASA Earth Observatory, Blue Marble: Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)，2004 年 8 月地形和海底地貌版。首屏使用 2048 × 1024 的 WebP 预览，放大后依次载入 5400 × 2700 底图、 10800 × 5400 和 43200 × 21600 两级分片。WebGL 2 和 Canvas 2D 均可显示。
+* 启动资源：图文页与洋流模拟可直接打开，切到地图时再加载地球。`node tools/build-overview.cjs` 用原始海岸线生成 `geo/overview.js`，内含海陆遮罩和演示用坐标的测距结果。自选位置时调入完整海岸线计算距离。
 * 海岸与地名：[数据、精度及复算方法](geo/SOURCES.md)。测距与轮廓显示使用同一批海岸线段。地名用于定位，部分小岛在这套海岸数据里会被略去。
 * 航海记录：[NOAA NCEI 0170967](https://www.ncei.noaa.gov/archive/accession/0170967) 和 [Tanhua 等，2020](https://doi.org/10.1371/journal.pone.0243203)。浓度单位为粒/立方米，± 后为原研究报告的不确定度。
 * 测试：执行 `node geo/build/check.cjs`，打开 `geo/build/check-detail.html` 检查海岸和地名。

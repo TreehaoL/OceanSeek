@@ -1,4 +1,43 @@
 #field-link {display:grid;place-items:center;width:32px;height:34px}
+#stage[data-light] > * {visibility:hidden}
+#os-field[data-page="currents"] {
+  width:min(1110px,96vw);
+  background:radial-gradient(ellipse at 30% 46%,#113a57,#051628 59%,#020e19);
+  --gutter:clamp(18px,3vw,36px);
+}
+#os-field[data-page="currents"] .fn-top {background:#061a2b}
+#os-field .flow-scene {display:grid;grid-template-columns:56% 1fr;align-items:center;gap:4%;padding:20px 0 5px}
+.flow-globe {aspect-ratio:1;width:min(100%,66vh);margin:auto;overflow:hidden;clip-path:circle(49%);background:#071526}
+.flow-globe video {width:100%;height:100%;display:block;transition:transform .7s cubic-bezier(.22,.76,.22,1)}
+#os-field .flow-scene button {background:none;font:inherit;font-size:14px;border-radius:0;width:auto;min-height:42px;color:var(--mist)}
+.flow-views,.flow-transport {display:flex;align-items:center;gap:clamp(8px,1.55vw,24px)}
+.flow-transport {max-width:min(95%,64vh);margin:10px auto 0}
+.flow-transport input {flex:1;min-width:60px;height:36px;accent-color:var(--sea);cursor:pointer}
+#os-field .flow-transport button {width:55px;font-size:15px;color:var(--sea);white-space:nowrap}
+#os-field .flow-views button {border-bottom:2px solid transparent}
+#os-field .flow-views button[aria-pressed=true] {color:var(--sea);border-color:currentColor}
+#os-field .flow-copy h2 {font:600 clamp(35px,4.2vw,64px)/1.27 "STZhongsong","Songti SC",serif}
+#os-field #flow-read {min-height:7em;font-size:clamp(16px,1.4vw,21px);margin:20px 0 0}
+#os-field .flow-next {font-size:17px;color:var(--sea);gap:16px}
+#os-field .flow-credit {font-size:13px;line-height:1.65;color:var(--mist);margin-top:34px}
+#os-field .flow-credit a {min-height:28px;color:inherit}
+@media(min-width:801px) and (max-width:1120px) {
+  nav {gap:1.7vw;left:48.5%}
+  .tools {gap:5px}
+  #play {padding:7px 10px}
+}
+@media(max-width:760px){
+  #os-field .flow-scene {display:block;padding:12px 0 0}
+  #os-field[data-page="currents"] {max-height:96dvh}
+  #os-field .flow-copy h2 {font-size:28px;margin:8px 0 0}
+  .flow-globe {width:min(100%,39dvh)}
+  .flow-views {gap:18px}
+  .flow-transport {margin-top:2px}
+  #os-field #flow-read {font-size:15px;margin:10px 0 0;min-height:5.3em;line-height:1.65}
+  #os-field .flow-credit {font-size:12px;margin-top:12px}
+  #os-field .flow-views button {font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.flow-globe video {transition:none}}
 #os-field {
   --gutter:clamp(18px,4.6vw,36px);
   color:var(--ink);

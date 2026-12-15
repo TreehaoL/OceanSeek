@@ -2,11 +2,15 @@
 (() => {
   "use strict";
   const {nemo,seaMask,isLand}=OSGeo;
-  const months=OSMonths.map(str=>{
-    const bytes=atob(str), data=new Uint16Array(72*90);
-    for(let i=0;i<data.length;i++)data[i]=bytes.charCodeAt(2*i)+256*bytes.charCodeAt(2*i+1);
-    return data;
-  });
+  let months,stations,records,count;
+  const nearby=[];
+  function readMonths(values){
+    months=values.map(str=>{
+      const bytes=atob(str), data=new Uint16Array(72*90);
+      for(let i=0;i<data.length;i++)data[i]=bytes.charCodeAt(2*i)+256*bytes.charCodeAt(2*i+1);
+      return data;
+    });
+  }
   const missing=65535;
   const width=2160,height=1080;
   const palette=["#224475","#1a5e92","#1381af","#169fae","#47c3b0","#a2d9ad","#f4d28b","#ffac62","#f67442","#d53e36"];
@@ -19,6 +23,7 @@
     return Math.min(89,Math.max(0,Math.floor((90-lat)/2)))*72+Math.floor(((lon+180)%360+360)%360/5);
   }
   function estimate(p,m){
+    if(!months)return null;
     const v=months[m-1][cell(p)];
     return v===missing?null:v/1000;
   }
@@ -133,37 +138,65 @@
     return result;
   }
 
-  const byCoord=new Map();
-  const rad=Math.PI/180;
-  for(const [lat,lon,conc,year,source] of OSSurface.rows){
-    const id=lat+","+lon;
-    if(!byCoord.has(id)){
-      const h=Math.sin((lat-nemo.lat)*rad/2)**2+
-        Math.cos(lat*rad)*Math.cos(nemo.lat*rad)*Math.sin((lon-nemo.lon)*rad/2)**2;
-      byCoord.set(id,{lat,lon,km:12742*Math.asin(Math.sqrt(h)),records:[]});
+  function readStations({rows,sources}){
+    const byCoord=new Map(),rad=Math.PI/180;
+    for(const [lat,lon,conc,year,source] of rows){
+      const id=lat+","+lon;
+      if(!byCoord.has(id)){
+        const h=Math.sin((lat-nemo.lat)*rad/2)**2+
+          Math.cos(lat*rad)*Math.cos(nemo.lat*rad)*Math.sin((lon-nemo.lon)*rad/2)**2;
+        byCoord.set(id,{lat,lon,km:12742*Math.asin(Math.sqrt(h)),records:[]});
+      }
+      byCoord.get(id).records.push({conc,year,source:sources[source]});
     }
-    byCoord.get(id).records.push({conc,year,source:OSSurface.sources[source]});
+    stations=[...byCoord.values()];
+    nearby.push(...stations.filter(s=>s.km<=nemo.km).sort((a,b)=>a.km-b.km));
+    records=nearby.flatMap(s=>s.records);
+    count=rows.length.toLocaleString("en-US");
   }
-  const stations=[...byCoord.values()];
-  const nearby=stations.filter(s=>s.km<=nemo.km).sort((a,b)=>a.km-b.km);
-  const records=nearby.flatMap(s=>s.records);
-  const count=OSSurface.rows.length.toLocaleString("en-US");
   let layer="global",month=3,timer=0,probe=null,index=0;
   const $=id=>document.getElementById(id);
   const stationMode=()=>layer==="stations"||layer==="circle";
   const showing=()=>layer==="global"||stationMode();
   const stop=()=>{clearInterval(timer);timer=0};
+  const grid={url:"./geo/months.js",key:"OSMonths",read:readMonths};
+  const observations={url:"./geo/surface-data.js",key:"OSSurface",read:readStations};
+  const source=()=>layer==="global"?grid:stationMode()?observations:null;
+  function refreshWaiting(data){
+    // A pending download may outlive a hash change, the film, or even the survey.
+    if(data!==source()||$("panel").querySelector("[data-at-wait]")?.dataset.atWait!==data.key)return;
+    $("panel").innerHTML=panel($("stage").hasAttribute("data-replay"));
+    $("legend").textContent=legend();
+    sync(true);
+    SeaMap.paint();
+  }
+  async function load(data){
+    if(!data||data.ready||data.loading)return;
+    data.loading=true;
+    data.failed=false;
+    try{
+      if(!window[data.key])await window.OSLoad.script(data.url);
+      data.read(window[data.key]);
+      data.ready=true;
+    }catch{
+      data.failed=true;
+    }finally{
+      data.loading=false;
+    }
+    refreshWaiting(data);
+  }
   function reset(where,m){
     stop();layer=where;probe=null;index=0;
     if(where==="global")month=m||3;
+    load(source());
   }
   function sync(enabled){
     if(!enabled)stop();
-    SeaMap.setField(enabled&&layer==="global"?field(month):null);
+    SeaMap.setField(enabled&&layer==="global"&&grid.ready?field(month):null);
     if(enabled)$("meta").textContent=layer==="global"?"Isobe 等，2021　/　Level 3pm":stationMode()?"NOAA NCEI　/　0306475":"NOAA NCEI 0170967　/　Tanhua 等，2020";
   }
   const target=()=>layer==="circle"?{...nemo,zoom:1.93}:{lat:3,lon:-162,zoom:1};
-  const legend=()=>layer==="global"?"点击海面读取网格浓度":"每个圆点代表一个观测位置　·　点选查看记录";
+  const legend=()=>!source()?.ready?"":layer==="global"?"点击海面读取网格浓度":"每个圆点代表一个观测位置　·　点选查看记录";
   function reading(){
     if(!probe)return "";
     if(stationMode()){
@@ -178,6 +211,16 @@
   }
   function panel(replay){
     const action=(id,name,cls="link")=>'<button data-sv="'+id+'" class="'+cls+'">'+name+'</button>';
+    const data=source();
+    if(!data.ready){
+      const title=layer==="global"?"全球微塑料分布":layer==="circle"?"尼莫点周围":"实测位置";
+      const label=stationMode()?"海面观测记录":"逐月浓度数据";
+      const status=data.failed?label+"加载失败，请检查网络后重试。":"正在加载"+label+"…";
+      const retry=data.failed?'<button class="action" data-at="retry">重新加载</button>':"";
+      const other=stationMode()?action("global","全球分布"):action("stations","实测位置");
+      return '<section class="sv at" data-at-wait="'+data.key+'"><div class="overline">海洋微塑料调查</div><h1>'+title+'</h1>'+
+        '<p role="status">'+status+'</p>'+(replay?"":'<div class="sv-actions">'+retry+action("story","回尼莫点")+other+'</div>')+'</section>';
+    }
     const open='<section class="sv at"><div class="overline">';
     if(stationMode()){
       const circle=layer==="circle";
@@ -200,11 +243,12 @@
       '<div class="sv-actions">'+action("story","回尼莫点　→","action")+action("stations","实测位置")+action("scale","塑料总量")+'</div></section>';
   }
   function pick(p){
-    if(!showing()||stationMode()&&!p.records)return;
+    if(!source()?.ready||stationMode()&&!p.records)return;
     probe=p;index=0;
     $("at-reading").innerHTML=reading();SeaMap.paint();
   }
   function overlay(a){
+    if(!source()?.ready)return;
     const pen=a.pen;
     pen.save();
     if(stationMode()){
@@ -255,6 +299,12 @@
     if(e.target.id==="at-time"){pause();advance(+e.target.value)}
   });
   $("panel").addEventListener("click",e=>{
+    if(e.target.dataset.at==="retry"){
+      const data=source();
+      load(data);
+      refreshWaiting(data);
+      return;
+    }
     if(e.target.dataset.at==="play"){
       if(timer){pause();return}
       e.target.textContent="Ⅱ";e.target.setAttribute("aria-label","暂停");

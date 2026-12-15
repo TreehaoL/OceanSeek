@@ -10,12 +10,31 @@
     {name: '马赫岛', en: 'Maher', lat: -72.96584, lon: -126.3752202}
   ];
   const nemo = {lat: -(48 + 52.6 / 60), lon: -(123 + 23.6 / 60), km: 2688};
-  const [count, leaf, scale, encoded] = window.OSShore;
-  const geo = new Float64Array(count * 4);
-  const xyz = new Float64Array(count * 6);
-  const strips = Array.from({length: 360}, () => []);
-  const levels = Math.ceil(Math.log2(count / leaf));
-  const tree = new Float64Array((2 << levels) * 6);
+  const summary = window.OSOverview;
+  const count = window.OSShore?.[0] ?? summary.count;
+  let leaf,scale,geo,xyz,strips,tree,loading,mask;
+  const probes = new Map();
+  for(const [lat,lon,land,km,a,b] of summary?.points || []) {
+    probes.set(lat+","+lon,{land:!!land,km,lat:a,lon:b});
+  }
+  function initialize() {
+    if(tree)return;
+    const [n,size,precision,data]=window.OSShore;
+    if(n!==count)throw Error("Mismatched shoreline and overview");
+    leaf=size;scale=precision;
+    geo = new Float64Array(count * 4);
+    xyz = new Float64Array(count * 6);
+    strips = Array.from({length:360},()=>[]);
+    decode(data);
+    tree = new Float64Array((2 << Math.ceil(Math.log2(count/leaf))) * 6);
+    build(1,0,count);
+  }
+  function loadShore(){
+    if(tree)return Promise.resolve();
+    if(!loading)loading=window.OSLoad.script("./geo/earth-data.js")
+      .then(initialize).catch(err=>{loading=null;throw err});
+    return loading;
+  }
 
   // Inverse WGS84 distance (Vincenty). Only nearby shores are compared.
   function distance(lat1, lon1, lat2, lon2) {
@@ -56,7 +75,7 @@
     buffer[offset + 2] = n * (1 - E2) * s;
   }
 
-  function decode() {
+  function decode(encoded) {
     const bytes = atob(encoded);
     let cursor = 0, x = 0, y = 0;
     function read() {
@@ -113,6 +132,11 @@
   // Count crossings along a meridian to the North Pole, over the Arctic Ocean.
   function isLand(lat, lon) {
     if (lat <= -89.9999) return true;
+    if (!tree) {
+      const col=Math.floor((lon+180)*6)%2160;
+      const row=Math.min(1079,Math.floor((90-lat)*6));
+      return !seaMask(2160,1080)[row*2160+col];
+    }
     let inside = false;
     const strip = strips[Math.floor(lon) + 180];
     for (let j = 0; j < strip.length; j++) {
@@ -126,6 +150,11 @@
   function query(lat, lon) {
     if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon)) {
       throw new RangeError('Expected valid latitude and longitude in degrees');
+    }
+    if(!tree) {
+      const saved=probes.get(lat+","+lon);
+      if(saved)return {...saved};
+      throw Error("Load the shoreline before measuring an arbitrary point");
     }
     lon = ((lon + 180) % 360 + 360) % 360 - 180;
     const p = [0, 0, 0];
@@ -232,6 +261,10 @@
   // Clip entire ECEF subtrees before projecting any of their edges. Scaling the
   // polar axis removes flattening; each resulting point has length N/A in [1,1.004].
   function coastPath(ctx, {lat, lon, cx, cy, r, w, h}) {
+    if(!tree){
+      if(!loading)loadShore().then(()=>window.SeaMap?.paint()).catch(()=>{});
+      return 0;
+    }
     const sa = Math.sin(lat * RAD), ca = Math.cos(lat * RAD);
     const sb = Math.sin(lon * RAD), cb = Math.cos(lon * RAD);
     const polar = 1 / (1 - E2);
@@ -285,11 +318,25 @@
   });
   const samples = observations.filter(row => row.km <= nemo.km).sort((a,b) => a.km - b.km);
 
-  decode();
-  build(1, 0, count);
+  if(window.OSShore)initialize();
   // Sweep each longitude once. The same coast crossings drive isLand and the raster mask.
   function seaMask(width,height) {
-    const mask=new Uint8Array(width*height);
+    if(summary && width===2160 && height===1080){
+      if(!mask) {
+        const data=atob(summary.runs);
+        mask=new Uint8Array(width*height);
+        let at=0,value=summary.first;
+        for(let i=0;i<data.length;i++){
+          const n=data.charCodeAt(i);
+          mask.fill(value,at,at+n);
+          at+=n;
+          if(n!==255)value=1-value;
+        }
+        if(at!==mask.length)throw Error("Invalid sea mask");
+      }
+      return mask;
+    }
+    const raster=new Uint8Array(width*height);
     for(let x=0;x<width;x++){
       const lon=(x+.5)*360/width-180, cuts=[];
       for(const i of strips[Math.floor(lon)+180]){
@@ -301,10 +348,11 @@
       for(let y=0;y<height;y++){
         const lat=90-(y+.5)*180/height;
         while(j<cuts.length&&cuts[j]>lat)j++;
-        mask[x+y*width]=1-(j&1);
+        raster[x+y*width]=1-(j&1);
       }
     }
-    return mask;
+    return raster;
   }
-  window.OSGeo = {query, search, trace, coastPath, samples, observations, islands, nemo, count, seaMask, isLand};
+  window.OSGeo = {query, search, trace, coastPath, samples, observations, islands, nemo, count, seaMask, isLand,
+    loadShore,canQuery:(lat,lon)=>!!tree||probes.has(lat+","+lon),get precise(){return !!tree}};
 })();

@@ -147,7 +147,7 @@
   };
 
   const groups=[
-    ["从渔港出发",["explore","玩一局寻海"],["port","渔船回港"],["size","微塑料大小"],["pearl","放大珠江口"]],
+    ["从渔港出发",["explore","玩一局寻海"],["port","渔船回港"],["size","微塑料大小"],["currents","洋流模拟"]],
     ["寻找尼莫点",["code","一套光盘"],["algorithm","分格算法"],["nemo","尼莫点和三座岛"]],
     ["追踪海水样本",["distribution","微塑料分布"],["log","帆船航线"],["filter","船上的滤网"],["samples","最近的水样"],["count","四份样本浓度"]],
     ["从小鱼到渔港",["photo","摄影师与作品"],["fish","仔鱼胃里的塑料"],["recycle","小蓝之家"],["trace","手机壳溯源"]]
@@ -156,7 +156,7 @@
     let n=0;
     const item=([target,label])=>'<a href="#'+target+'"><span>'+String(++n).padStart(2,"0")+'</span>'+label+'</a>';
     return '<h2 id="fn-title">寻海目录</h2><div class="fn-shortcuts">'+
-      '<a href="#history">本机历史分数</a><a href="#demo">52 秒课堂演示</a></div>'+
+      '<a href="#history">历史分数</a><a href="#demo">52 秒演示</a><a href="#pearl">珠江口</a></div>'+
       '<div class="fn-groups">'+groups.map(([name,...items])=>'<section><h3>'+name+'</h3><div>'+
         items.map(item).join("")+'</div></section>').join("")+'</div>';
   }
@@ -175,6 +175,67 @@
       (page===pages.photo?links+next:next+links);
   }
 
+  const oceanViews=[
+    ["太平洋全景",0,0,1,"白色流线是海面以下 600 米以内的洋流。再往下，水越深，流线的蓝色就越深。"],
+    ["日本以东",.38,.275,2.1,"黑潮沿日本南岸流向东北，离岸后转向东。顺着这条亮带看，主流两侧有许多打转的涡旋。"],
+    ["澳洲东岸",.615,.747,2.15,"东澳大利亚暖流沿着海岸往南，把温暖的海水带向塔斯曼海。离开海岸后，有些海水会打着旋流走。"]
+  ];
+  function mountCurrents(){
+    content.innerHTML=`<div class="flow-scene">
+      <div class="flow-player">
+        <div class="flow-globe"><video muted loop playsinline preload="none" poster="./globe/poster.jpg"
+          aria-label="NASA 太平洋洋流模拟，白色流线较浅，蓝色流线较深"></video></div>
+        <div class="flow-transport"><button id="flow-toggle" type="button">播放</button>
+          <input id="flow-seek" aria-label="洋流动画进度" type="range" value="0" min="0" max="1000" step="1">
+          <button id="flow-rate" type="button" aria-label="切换播放速度">1×</button></div>
+      </div>
+      <div class="flow-copy">
+        <h2 id="fn-title">太平洋洋流</h2>
+        <div class="flow-views">${oceanViews.map(([label],i)=>'<button data-view="'+i+'" type="button">'+label+'</button>').join("")}</div>
+        <p id="flow-read" aria-live="polite"></p>
+        <a class="flow-next" href="#distribution">对照微塑料分布 <span aria-hidden="true">→</span></a>
+        <p class="flow-credit">NASA 科学可视化工作室 · ECCO-2 模型<br>
+          <a href="https://svs.gsfc.nasa.gov/5479/" target="_blank" rel="noopener noreferrer">Greg Shirah 和 Horace Mitchell 制作，节选 ↗</a></p>
+      </div></div>`;
+    const video=content.querySelector("video"),buttons=content.querySelectorAll("[data-view]");
+    const toggle=content.querySelector("#flow-toggle"),seek=content.querySelector("#flow-seek"),rate=content.querySelector("#flow-rate");
+    function select(i){
+      const [,x,y,scale,description]=oceanViews[i];
+      const offset=v=>scale===1?0:(.5-v)*scale*100;
+      video.style.transform="translate("+offset(x)+"%,"+offset(y)+"%) scale("+scale+")";
+      buttons.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
+      content.querySelector("#flow-read").textContent=description;
+    }
+    buttons.forEach((b,i)=>b.onclick=()=>select(i));
+    select(0);
+    video.muted=true;
+    video.src="./globe/current.mp4";
+    const play=()=>{
+      if(video.error)video.load();
+      video.play().catch(()=>{if(video.paused)toggle.textContent=video.error?"重试":"播放"});
+    };
+    toggle.onclick=()=>video.paused?play():video.pause();
+    video.onwaiting=()=>{toggle.textContent="缓冲中"};
+    video.onplaying=()=>{toggle.textContent="暂停"};
+    video.onpause=()=>{toggle.textContent="播放"};
+    video.onerror=()=>{toggle.textContent="重试"};
+    video.ontimeupdate=()=>{if(video.duration)seek.value=Math.round(1000*video.currentTime/video.duration)};
+    seek.oninput=()=>{
+      if(!video.duration){play();return}
+      video.pause();
+      video.currentTime=video.duration*Number(seek.value)/1000;
+    };
+    rate.onclick=()=>{
+      const next=video.playbackRate===1 ? .5 : video.playbackRate===.5 ? .25 : 1;
+      video.playbackRate=next;
+      rate.textContent=next+"×";
+    };
+    if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&!navigator.connection?.saveData)play();
+  }
+  function unloadCurrents(){
+    const v=content.querySelector("video");
+    if(v){v.pause();v.removeAttribute("src");v.load();content.replaceChildren()}
+  }
   const dialog=document.createElement("dialog");
   dialog.id="os-field";
   dialog.setAttribute("aria-labelledby","fn-title");
@@ -182,14 +243,16 @@
     '<button aria-label="关闭，回到寻海">×</button></div><div class="fn-content"></div>';
   document.body.append(dialog);
   const bar=dialog.firstElementChild,content=dialog.lastElementChild;
-  const has=key=>key==="guide"||Object.prototype.hasOwnProperty.call(pages,key);
+  const has=key=>key==="guide"||key==="currents"||Object.prototype.hasOwnProperty.call(pages,key);
   function open(key){
     if(!has(key)||dialog.open&&dialog.dataset.page===key)return;
+    unloadCurrents();
     const guide=key==="guide";
     dialog.dataset.page=key;
-    bar.firstElementChild.textContent=guide?"海洋与人类可持续发展":pages[key].place;
+    bar.firstElementChild.textContent=guide?"海洋与人类可持续发展":key==="currents"?"洋流模拟":pages[key].place;
     bar.querySelector("a").hidden=guide;
-    content.innerHTML=guide?directory():article(pages[key]);
+    if(key==="currents")mountCurrents();
+    else content.innerHTML=guide?directory():article(pages[key]);
     if(!dialog.open)dialog.showModal();
     const title=content.querySelector("h2");
     title.tabIndex=-1;
@@ -200,8 +263,10 @@
     if(dialog.open)dialog.close();
   }
   dialog.querySelector("button").onclick=close;
+  document.getElementById("currents-link").onclick=()=>{location.hash="currents"};
   dialog.addEventListener("close",()=>{
     if(dialog.open)return;
+    unloadCurrents();
     const url=new URL(location.href);
     const key=url.hash.slice(1)||url.searchParams.get("p");
     if(key===dialog.dataset.page){

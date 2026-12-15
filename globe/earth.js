@@ -1,6 +1,7 @@
 // NASA Earth Observatory, Blue Marble: Next Generation, August 2004.
 // https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
 // Source: world.topo.bathy.200408.3x21600x21600.{A1..D2}.jpg.
+// preview.js: blue-marble.js (5400 x 2700), Lanczos to 2048 x 1024, WebP Q80.
 // 0..799: JPEG 1/2 decode, 40 x 20 tiles at WebP Q73. 800..871: 1/8, 12 x 6 at Q83.
 (() => {
   "use strict";
@@ -8,27 +9,39 @@
   const rad = Math.PI / 180;
   const tau = Math.PI * 2;
   const pageSize = 1080, midSize = 900, tileCount = 872;
-  const slots = (navigator.deviceMemory || 8) <= 4 ? 10 : 16;
-  let atlas;
+  const slots = (navigator.deviceMemory || 8) <= 4 || matchMedia("(max-width:800px)").matches ? 10 : 16;
+  let preview, atlas, fullImage;
 
   // A local data URI keeps both WebGL and getImageData usable under file://.
-  function loadAtlas() {
-    if (atlas) return atlas;
-    atlas = new Promise((resolve, reject) => {
+  function loadImage(lite) {
+    return new Promise((resolve, reject) => {
       const s = document.createElement("script");
       s.onload = () => {
+        const key = lite ? "preview" : "texture";
         const image = new Image();
+        image.decoding = "async";
         image.onload = () => resolve(image);
         image.onerror = reject;
-        image.src = OceanGlobe.texture;
-        delete OceanGlobe.texture;
+        if (OceanGlobe[key]) image.src = OceanGlobe[key];
+        else reject(new Error("Missing globe texture"));
+        delete OceanGlobe[key];
         s.remove();
       };
-      s.onerror = reject;
-      s.src = url.href;
+      s.onerror = e => { s.remove(); reject(e); };
+      s.fetchPriority = lite ? "high" : "low";
+      s.src = lite ? new URL("preview.js",url).href : url.href;
       document.head.append(s);
     });
-    return atlas;
+  }
+  function loadAtlas() {
+    return atlas ??= loadImage(false).then(image=>fullImage=image).catch(error=>{
+      atlas = null;
+      throw error;
+    });
+  }
+  function firstFrame() {
+    if (fullImage) return Promise.resolve(fullImage);
+    return preview ??= loadImage(true).catch(loadAtlas);
   }
 
   function gridStep(r) {
@@ -41,7 +54,7 @@
     return (cols===40 ? 0 : 800) + Math.floor(u*cols) + Math.floor(v*cols/2)*cols;
   }
 
-  function visibleTiles(lat,lon,r,x,y,w,h) {
+  function visibleTiles(lat,lon,r,x,y,w,h,top=0,bottom=h) {
     if (r < Math.max(690,h*0.61)) return [];
     const s = Math.sin(lat), c = Math.cos(lat);
     const scores = new Map(), mid = new Map();
@@ -62,7 +75,7 @@
     }
     sample(x,y);
     for (let i=0; i<=32; ++i) {
-      for (let j=0; j<=24; ++j) sample(i*w/32,j*h/24);
+      for (let j=0; j<=24; ++j) sample(i*w/32,top+j*(bottom-top)/24);
     }
     const order = map => Array.from(map.keys()).sort((a,b)=>map.get(a)-map.get(b));
     if (!high) return order(mid).slice(0,slots);
@@ -99,13 +112,17 @@
       this.wanted = [];
     }
 
-    schedule(...args) {
-      clearTimeout(this.timer);
+    pause() {
       this.wanted = [];
-      this.timer = setTimeout(()=>{
-        this.wanted = visibleTiles(...args);
-        this.fill();
-      },100);
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+
+    repaint() {
+      if (!this.raf) this.raf = requestAnimationFrame(()=>{
+        this.raf = 0;
+        this.refresh();
+      });
     }
 
     fill() {
@@ -122,10 +139,7 @@
             if (index>=0) {
               this.upload(index,id,img,this.ids[index]);
               this.ids[index] = id;
-              if (!this.raf) this.raf = requestAnimationFrame(()=>{
-                this.raf = 0;
-                this.refresh();
-              });
+              this.repaint();
             }
           }
           this.fill();
@@ -146,6 +160,9 @@
     uniform vec2 scale;
     uniform vec3 camera;  // sin(lat), cos(lat), lon
     uniform sampler2D surface;
+    uniform sampler2D overview;
+    uniform float surfaceBlend;
+    uniform float tileBlend[16];
     uniform highp sampler2DArray atlas;
     uniform highp usampler2D pages;
     uniform sampler2D fieldData;
@@ -174,13 +191,14 @@
       vec2 pos = clamp(fract(q)*side,vec2(0.5),vec2(side-0.5))/1080.;
       vec3 samplePos = vec3(pos,float(layer));
       float footprint = max(length(dx*cells),length(dy*cells))*side;
-      if (footprint < 1.45) return texture(atlas,samplePos).rgb;
+      if (footprint < 1.45) return mix(fallback,texture(atlas,samplePos).rgb,tileBlend[layer]);
       vec2 off = min(vec2(1.5),0.23*(abs(dx)+abs(dy))*cells*side)/1080.;
       off = min(off,max(vec2(0.),vec2((side-0.5)/1080.)-pos));
-      return 0.25*(texture(atlas,samplePos+vec3(off,0.)).rgb
+      vec3 fine = 0.25*(texture(atlas,samplePos+vec3(off,0.)).rgb
                  + texture(atlas,samplePos-vec3(off,0.)).rgb
                  + texture(atlas,samplePos+vec3(off.x,-off.y,0.)).rgb
                  + texture(atlas,samplePos-vec3(off.x,-off.y,0.)).rgb);
+      return mix(fallback,fine,tileBlend[layer]);
     }
 
     void main() {
@@ -210,6 +228,9 @@
       dx.x -= round(dx.x);
       dy.x -= round(dy.x);
       vec3 raw = textureGrad(surface,uv,0.78*dx,0.78*dy).rgb;
+      if (surfaceBlend<1.) {
+        raw = mix(textureGrad(overview,uv,0.78*dx,0.78*dy).rgb,raw,surfaceBlend);
+      }
       if (radius > 665.) {
         vec2 loc = vec2(fract(uv.x),clamp(uv.y,0.,0.9999998));
         raw = mix(raw,detail(loc,dx,dy,raw),smoothstep(665.,900.,radius));
@@ -272,17 +293,34 @@
     const origin = param("origin"), scale = param("scale"), camera = param("camera");
     const radius = param("radius"), density = param("density");
     const spacing = param("spacing"), exposure = param("brightness");
-    gl.activeTexture(gl.TEXTURE0);
     const target = gl.TEXTURE_2D;
-    gl.bindTexture(target, gl.createTexture());
-    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     const max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    if (image.width > max) image = scaled(image, max);
-    gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-    gl.generateMipmap(target);
+    const overview = param("overview"), surfaceBlend = param("surfaceBlend");
+    const tileBlend = param("tileBlend[0]");
+    const starts = new Float64Array(slots).fill(-Infinity), weights = new Float32Array(slots);
+    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 175;
+    const weight = (now, start) => duration ? Math.min(1,(now-start)/duration) : 1;
+    const surface = gl.createTexture();
+    function uploadSurface(img, texture) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(target,texture);
+      gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      if (img.width > max) img = scaled(img,max);
+      gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      gl.generateMipmap(target);
+    }
+    uploadSurface(image,surface);
+    let transition = null;
+    tiles.upgrade = img => {
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(target,surface);
+      gl.uniform1i(overview,4);
+      uploadSurface(img,gl.createTexture());
+      transition = performance.now();
+    };
     const tex = gl.TEXTURE_2D_ARRAY, table = new Uint8Array(tileCount);
     gl.activeTexture(gl.TEXTURE1);
     gl.uniform1i(param("atlas"),1);
@@ -315,10 +353,26 @@
       gl.texSubImage3D(tex,0,0,0,index,img.width,img.height,1,gl.RGBA,gl.UNSIGNED_BYTE,img);
       if (old!==undefined) table[old]=0;
       table[id]=index+1;
+      starts[index]=performance.now();
       gl.activeTexture(gl.TEXTURE2);
       gl.texSubImage2D(target,0,0,0,tileCount,1,gl.RED_INTEGER,gl.UNSIGNED_BYTE,table);
     };
     return (lat,lon,r,x,y,sx,sy) => {
+      const now = performance.now();
+      const blend = transition===null ? 1 : weight(now,transition);
+      gl.uniform1f(surfaceBlend,blend);
+      if (transition!==null && blend===1) {
+        gl.uniform1i(overview,0);
+        gl.deleteTexture(surface);
+        transition = null;
+      }
+      let fading = blend<1;
+      for (let i=0;i<slots;i++) {
+        weights[i] = weight(now,starts[i]);
+        if (weights[i]<1) fading = true;
+      }
+      gl.uniform1fv(tileBlend,weights);
+      if (fading) tiles.repaint();
       const field = options.field;
       if (field !== uploaded) {
         gl.activeTexture(gl.TEXTURE3);
@@ -400,8 +454,14 @@
 
   // Software path for classrooms with disabled hardware acceleration.
   function software(canvas,image,tiles,options) {
-    const g = canvas.getContext("2d"), w = 3072, h = w/2;
-    const pixels = scaled(image,w).getContext("2d").getImageData(0,0,w,h).data;
+    const g = canvas.getContext("2d");
+    let pixels,w,h;
+    tiles.upgrade = img => {
+      w = Math.min(3072,img.width);
+      h = w/2;
+      pixels = scaled(img,w).getContext("2d").getImageData(0,0,w,h).data;
+    };
+    tiles.upgrade(image);
     const tile = document.createElement("canvas"), pen = tile.getContext("2d");
     const detail = new Array(tileCount);
     const buf = document.createElement("canvas"), ctx = buf.getContext("2d",{willReadFrequently:true});
@@ -515,6 +575,8 @@
         alpha:true, antialias:false, depth:false, preserveDrawingBuffer:true
       });
       const init = image => {
+        if (gl?.isContextLost()) return;
+        this.full = image===fullImage;
         this.tiles = new TileCache(()=>this.refresh());
         this.render = gl ? graphics(gl,image,this.tiles,this.options) :
                            software(canvas,image,this.tiles,this.options);
@@ -522,14 +584,57 @@
         if (this.view) this.draw(...this.view);
         if (this.onready) this.onready();
       };
-      loadAtlas().then(init);
+      firstFrame().then(init);
       canvas.addEventListener("webglcontextlost", e => {
         e.preventDefault();
-        clearTimeout(this.tiles?.timer);
-        if (this.tiles) this.tiles.wanted=[];
+        clearTimeout(this.timer);
+        this.tiles?.pause();
         this.render = null;
       });
-      canvas.addEventListener("webglcontextrestored", () => loadAtlas().then(init));
+      canvas.addEventListener("webglcontextrestored", () => firstFrame().then(init));
+      document.addEventListener("visibilitychange",()=>this.schedule());
+      document.addEventListener("toggle",e=>{
+        if (e.target.tagName==="DIALOG") this.schedule();
+      },true);
+    }
+
+    visible() {
+      return !document.hidden && this.canvas.clientWidth>0 &&
+        (!document.querySelector("dialog[open]") || !!this.canvas.closest("dialog[open]"));
+    }
+
+    schedule() {
+      clearTimeout(this.timer);
+      if (!this.render || !this.frame) return;
+      const tiles = this.tiles;
+      tiles.wanted = [];
+      const [lat,lon,r,x,y,dpr] = this.args;
+      const w = this.frame[5], h = this.frame[6];
+      const detail = r >= Math.max(690,h*.61);
+      // A phone's unzoomed disc fits the overview. Deep zoom uses local
+      // tiles directly instead of first downloading the entire world.
+      const full = !this.full && r*dpr>255 && (w>800 || r>w*.45) &&
+        r<=Math.max(2120,Math.max(w,h)*1.27);
+      if (!detail && !full) return;
+      this.timer = setTimeout(()=>{
+        if (!this.visible()) return;
+        if (detail) {
+          // The bottom sheet is opaque and covers part of the phone canvas.
+          const panel = w<=800 && this.canvas.closest("#stage")?.querySelector("#panel");
+          tiles.wanted = visibleTiles(lat,lon,r,x,y,w,h,0,panel ? panel.offsetTop : h);
+          tiles.fill();
+        }
+        if (full && !this.loading) {
+          this.loading = true;
+          loadAtlas().then(img=>{
+            if (this.render && this.tiles===tiles && this.visible()) {
+              this.full = true;
+              tiles.upgrade(img);
+              tiles.repaint();
+            }
+          },()=>{}).finally(()=>{this.loading=false;});
+        }
+      },detail ? 220 : 800);
     }
 
     setOptions({grid,brightness,field=this.options.field}={}) {
@@ -562,7 +667,7 @@
       const phi = lat*rad, lambda = (lon%360)*rad;
       this.args = [phi,lambda,radius,cx,cy,ww/w,hh/h];
       this.refresh();
-      this.tiles.schedule(phi,lambda,radius,cx,cy,w,h);
+      this.schedule();
     }
   }
 

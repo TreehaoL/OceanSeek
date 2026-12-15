@@ -14,6 +14,8 @@
   let scene=0, detail=null, views=[], replay=null, frame=0, expand=null;
   const solving=()=>scene===1&&!solution&&!replay;
   const shot=p=>({...p,shore:query(p.lat,p.lon)});
+  const draft=p=>OSGeo.canQuery(p.lat,p.lon)?shot(p):{...p,shore:{pending:true}};
+  let measuring=null;
   const leader=()=>g.shots.reduce((a,b)=>a.shore.km>=b.shore.km?a:b);
   const active=()=>scene===0?g.shots[g.selected]:free;
   const heading=(caption,title,msg="")=>'<div class="overline">'+caption+'</div><h1>'+title+'</h1>'+(msg?'<p>'+msg+'</p>':"");
@@ -38,6 +40,12 @@
   function challenge(){
     const n=g.shots.length, p=active(), d=g.draft;
     if(d){
+      if(d.shore.waiting||d.shore.failed){
+        return heading("第 "+(n+1)+" 次选点",d.shore.failed?"海岸线加载失败":"正在测距",
+          d.shore.failed?"落点已保留，可以重新加载。":"首次测距要下载完整海岸线。")+
+          '<div class="coords">'+coord(d)+'</div>'+scores()+
+          (d.shore.failed?act("commit","重试",btn("clear","取消")):act("clear","取消"));
+      }
       const land=d.shore.land;
       return heading("第 "+(n+1)+" 次选点",land?"这里是陆地":"确认落点",land?"把橙点拖到海里，次数照旧。":"按住光点可以拖动，也可以直接点另一片海。")+
         '<div class="coords">'+coord(d)+'</div>'+scores()+(land?act("clear","重新选点"):act("commit","确定落点",btn("clear","取消")));
@@ -100,7 +108,7 @@
     panel.classList.toggle("score",!replay&&!detail&&!scene&&!g.draft&&!!active());
     tabs.forEach((tab,i)=>tab.setAttribute("aria-pressed",i===mode));
     $("play").setAttribute("aria-pressed",!!replay);
-    $("play").querySelector("span").textContent=replay?"退出演示":"课堂演示";
+    $("play").querySelector("span").textContent=replay?"退出演示":"演示";
     $("aim").hidden=!!(detail||replay||scene===2||scene===1||scene===0&&(active()||g.draft)||scene===3&&free);
     $("meta").textContent=mode===2?"NOAA NCEI 0170967　/　Tanhua 等，2020":"NASA Blue Marble　/　Natural Earth";
     OSAtlas.sync(mode===2);
@@ -186,11 +194,14 @@
   M.fit=()=>{if(!replay)M.fly(target())};
   M.draft=()=>scene===0&&!replay&&!detail&&g.draft;
   M.moveDraft=p=>{
-    g.draft=shot(p);
+    g.draft=draft(p);
     const coords=panel.querySelector(".coords");
     if(coords)coords.textContent=coord(p);
   };
-  M.dropDraft=()=>render();
+  M.dropDraft=()=>{
+    if(g.draft?.shore.pending)resolveDraft(g.draft);
+    render();
+  };
   function reveal(p){
     const motion={progress:0}, begin=performance.now();
     expand=motion;
@@ -211,20 +222,51 @@
     expand=null;
     if(!scene){
       if(g.shots.length===3)return;
-      detail=null;g.draft=shot(p);render();
+      detail=null;g.draft=draft(p);render();
+      if(g.draft.shore.pending)resolveDraft(g.draft);
     }else{
+      measuring=null;
+      if(!OSGeo.canQuery(p.lat,p.lon)){
+        measuring=p;
+        panel.innerHTML=heading("地图测距","正在测距","首次测距要下载完整海岸线。")+
+          '<div class="coords">'+coord(p)+'</div>';
+        OSGeo.loadShore().then(()=>{if(measuring===p)M.pick(p)}).catch(()=>{
+          if(measuring===p)panel.innerHTML=heading("地图测距","海岸线加载失败","请再点一次海面。");
+        });
+        return;
+      }
       scene=3;solution=false;detail=null;address();
       free=shot(p);
       if(free.shore.land||M.view.zoom>3)render();else reveal(free);
     }
   };
+  function resolveDraft(point){
+    if(point.shore.loading)return;
+    point.shore.loading=true;
+    OSGeo.loadShore().then(()=>{
+      if(point!==g.draft)return;
+      const {lat,lon}=point;
+      g.draft=shot({lat,lon});
+      if(point.shore.waiting&&!g.draft.shore.land)commit();
+      else if(!scene&&!replay&&!detail)render();
+    }).catch(()=>{
+      if(point!==g.draft)return;
+      point.shore={pending:true,failed:true};
+      if(!scene&&!replay&&!detail)render();
+    });
+  }
   function commit(){
     if(!g.draft||g.draft.shore.land||g.shots.length>=3)return;
+    if(g.draft.shore.pending){
+      Object.assign(g.draft.shore,{waiting:true,failed:false});
+      render();resolveDraft(g.draft);return;
+    }
     const p=g.draft;
     g.selected=g.shots.push(p)-1;
     g.draft=null;
     if(g.shots.length===3)g.round=OSHistory.save(g.shots);
-    reveal(p);
+    if(!scene&&!replay&&!detail)reveal(p);
+    else views[0]=focus(p);
   }
   function review(i){
     if(!g.shots[i])return;
@@ -241,6 +283,7 @@
     render();M.fit();
   }
   function change(n,instant=false,variant=""){
+    measuring=null;
     if(replay)stop();
     S.stop();M.cancel();
     views[scene]=detail?null:{...M.view};
@@ -336,6 +379,8 @@
   }
   function play(){
     if(replay)return;
+    measuring=null;
+    OSLoad.script("./geo/surface-data.js").catch(()=>{});
     S.stop();M.cancel();expand=null;
     const state=replay={restore:{...M.view},phase:"",i:-1};
     Object.assign(M.view,M.start);address();

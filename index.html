@@ -5,14 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="搜索离陆地最远的海，查看全球海面微塑料分布与尼莫点周围的观测记录。">
   <title>OceanSeek 寻海 · 离陆地最远的海</title>
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=4">
   <link rel="stylesheet" href="./geo/solver.css">
   <link rel="stylesheet" href="./survey.css?v=6">
   <link rel="stylesheet" href="./recycle.css?v=8">
   <link rel="stylesheet" href="./board.css?v=13">
   <link rel="stylesheet" href="./islands.css?v=1">
-  <link rel="stylesheet" href="./field.css?v=1">
-  <link rel="preload" href="./globe/blue-marble.js" as="script">
+  <link rel="stylesheet" href="./field.css?v=2">
+  <script>
+    const entryPage=location.hash.slice(1)||new URL(location.href).searchParams.get("p")||"explore";
+    if(!["port","guide","filter","trace","code","photo","fish","currents","history","board","recycle"].includes(entryPage)){
+      const preload=document.createElement("link");
+      preload.rel="preload";preload.as="script";preload.href="./globe/preview.js";
+      document.head.append(preload);
+    }
+  </script>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
 </head>
 <body>
@@ -27,10 +34,11 @@
       <nav aria-label="玩法">
         <button data-goto="0" aria-pressed="true">反向图寻</button>
         <button data-goto="1">算法寻海</button>
+        <button id="currents-link" aria-haspopup="dialog">洋流模拟</button>
         <button data-goto="2">塑料调查</button>
       </nav>
       <div class="tools">
-        <button id="play"><svg viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg><span>课堂演示</span></button>
+        <button id="play"><svg viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg><span>演示</span></button>
         <a id="field-link" href="#guide" aria-label="寻海目录" title="寻海目录"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg></a>
         <button id="info" aria-label="课程与资料" title="课程与资料"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7v.5"/></svg></button>
       </div>
@@ -100,22 +108,9 @@
     </details>
   </dialog>
   <noscript>请使用启用 JavaScript 的浏览器打开寻海。</noscript>
-  <script src="./field.js?v=1"></script>
-  <script src="./geo/earth-data.js"></script>
-  <script src="./geo/geo.js?v=5"></script>
-  <script src="./geo/names.js"></script>
-  <script src="./geo/detail.js?v=6"></script>
-  <script src="./globe/earth.js?v=5"></script>
-  <script src="./map.js?v=6"></script>
-  <script src="./islands-data.js?v=1"></script>
-  <script src="./islands.js?v=1"></script>
-  <script src="./geo/solver.js?v=5"></script>
-  <script src="./geo/months.js"></script>
-  <script src="./geo/surface-data.js"></script>
-  <script src="./geo/atlas.js?v=6"></script>
-  <script src="./survey.js?v=8"></script>
+  <script src="./field.js?v=2"></script>
   <script src="./recycle.js?v=8"></script>
   <script src="./board.js?v=13"></script>
-  <script src="./app.js?v=15"></script>
+  <script src="./boot.js?v=1"></script>
 </body>
 </html>
