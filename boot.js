@@ -59,7 +59,7 @@
       "./globe/earth.js?v=6","./map.js?v=6","./islands-data.js?v=1","./islands.js?v=1",
       "./geo/solver.js?v=5"
     ];
-    srcs.push("./geo/atlas.js?v=7","./survey.js?v=9","./app.js?v=16");
+    srcs.push("./geo/atlas.js?v=7","./survey.js?v=9","./app.js?v=17");
     Promise.all(srcs.map(script)).catch(() => {
       document.getElementById("panel").innerHTML =
         '<h1>海图加载中断</h1><button class="action" type="button">重新加载</button>';

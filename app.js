@@ -459,6 +459,11 @@
     else if(key==="distribution")change(2,true,"global");
     else if(["log","circle","stations"].includes(key))change(2,true,key);
     else if(key==="near")change(2,true,"near");
+    else if(key==="prune"||key==="divide"){
+      change(1,true);
+      S.seek(key==="prune"?1:3,0);
+      history.replaceState(null,"","#"+key);
+    }
     else if(key==="free")change(1,true);
     else if(key==="nemo")change(1,true,"answer");
     else change(Math.max(0,hashes.indexOf(key)),true);

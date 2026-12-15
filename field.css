@@ -155,8 +155,10 @@
 @media(max-width:800px) and (max-height:740px) {
   #os-field[data-page="guide"] {padding-bottom:10px}
   #os-field[data-page="guide"] .fn-top {height:44px}
-  #os-field[data-page="guide"] h2 {font-size:22px;margin-top:8px}
-  #os-field .fn-groups {margin-top:2px;gap:2px}
+  #os-field[data-page="guide"] .fn-content {display:grid;grid-template-columns:auto 1fr;align-items:center}
+  #os-field[data-page="guide"] h2 {font-size:22px;margin-top:0}
+  #os-field .fn-shortcuts {justify-self:end;gap:16px}
+  #os-field .fn-groups {grid-column:1/-1;margin-top:2px;gap:2px}
   #os-field .fn-groups h3 {padding-top:4px}
-  #os-field .fn-groups a {min-height:38px}
+  #os-field .fn-groups a {min-height:36px}
 }

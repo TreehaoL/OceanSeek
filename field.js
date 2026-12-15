@@ -148,7 +148,7 @@
 
   const groups=[
     ["从渔港出发",["explore","玩一局寻海"],["port","渔船回港"],["size","微塑料大小"],["currents","洋流模拟"]],
-    ["寻找尼莫点",["code","一套光盘"],["algorithm","分格算法"],["nemo","尼莫点和三座岛"]],
+    ["寻找尼莫点",["code","一套光盘"],["algorithm","分格算法"],["prune","排除一整格"],["divide","一格分成四格"],["demo","52 秒演示"],["nemo","尼莫点和三座岛"]],
     ["追踪海水样本",["distribution","微塑料分布"],["log","帆船航线"],["filter","船上的滤网"],["samples","最近的水样"],["count","四份样本浓度"]],
     ["从小鱼到渔港",["photo","摄影师与作品"],["fish","仔鱼胃里的塑料"],["recycle","小蓝之家"],["trace","手机壳溯源"],["circle","回看远海观测"]]
   ];
@@ -156,7 +156,7 @@
     let n=0;
     const item=([target,label])=>'<a href="#'+target+'"><span>'+String(++n).padStart(2,"0")+'</span>'+label+'</a>';
     return '<h2 id="fn-title">寻海目录</h2><div class="fn-shortcuts">'+
-      '<a href="#history">历史分数</a><a href="#demo">52 秒演示</a><a href="#pearl">珠江口</a></div>'+
+      '<a href="#history">历史分数</a><a href="#pearl">珠江口</a></div>'+
       '<div class="fn-groups">'+groups.map(([name,...items])=>'<section><h3>'+name+'</h3><div>'+
         items.map(item).join("")+'</div></section>').join("")+'</div>';
   }
