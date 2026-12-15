@@ -138,6 +138,36 @@
     return result;
   }
 
+  // Fit an unsampled disk entirely inside the study area. Both limits on
+  // its radius can grow by at most the distance its center moves.
+  function findGap(points){
+    const rad=Math.PI/180;
+    function km(p,q){
+      const h=Math.sin((p.lat-q.lat)*rad/2)**2+
+        Math.cos(p.lat*rad)*Math.cos(q.lat*rad)*Math.sin((p.lon-q.lon)*rad/2)**2;
+      return 12742*Math.asin(Math.sqrt(Math.min(1,h)));
+    }
+    let best={...nemo,km:0}, cells=[];
+    for(let lat=-75;lat<90;lat+=30){
+      for(let lon=-165;lon<180;lon+=30)cells.push({lat,lon});
+    }
+    for(let half=15;cells.length;half/=2){
+      const next=[];
+      for(const p of cells){
+        let radius=nemo.km-km(p,nemo);
+        const reach=half*112*Math.SQRT2;
+        if(radius+reach<best.km)continue;
+        for(const station of points)radius=Math.min(radius,km(p,station));
+        if(radius>best.km)best={...p,km:radius};
+        if(radius+reach<best.km || reach<0.1)continue;
+        for(const y of [-half/2,half/2]){
+          for(const x of [-half/2,half/2])next.push({lat:p.lat+y,lon:p.lon+x});
+        }
+      }
+      cells=next;
+    }
+    return best;
+  }
   function readStations({rows,sources}){
     const byCoord=new Map(),rad=Math.PI/180;
     for(const [lat,lon,conc,year,source] of rows){
@@ -154,7 +184,7 @@
     records=nearby.flatMap(s=>s.records);
     count=rows.length.toLocaleString("en-US");
   }
-  let layer="global",month=3,timer=0,probe=null,index=0;
+  let layer="global",month=3,timer=0,probe=null,index=0,gap=null;
   const $=id=>document.getElementById(id);
   const stationMode=()=>layer==="stations"||layer==="circle";
   const showing=()=>layer==="global"||stationMode();
@@ -186,7 +216,7 @@
     refreshWaiting(data);
   }
   function reset(where,m){
-    stop();layer=where;probe=null;index=0;
+    stop();layer=where;probe=null;index=0;gap=null;
     if(where==="global")month=m||3;
     load(source());
   }
@@ -224,9 +254,16 @@
     const open='<section class="sv at"><div class="overline">';
     if(stationMode()){
       const circle=layer==="circle";
+      if(circle&&gap){
+        return open+'补采选址示例 · NOAA 海面观测</div><h1>下一处采样点</h1>'+
+          '<p>在大圆内找一个尽可能大的圆，避开已有的 '+nearby.length+' 处采样位置。橙色圆心距最近的采样点约 <strong>'+
+          Math.round(gap.km).toLocaleString("en-US")+' 公里</strong>。</p>'+
+          '<div id="at-reading" aria-live="polite">'+reading()+'</div>'+
+          '<div class="sv-actions"><button class="action" data-at="gap">回到观测记录</button>'+action("story","回尼莫点")+'</div></section>';
+      }
       const text=circle?'半径 2,688 公里的圆内有 '+records.length+' 条记录，<br>其中 <strong>'+records.filter(r=>r.conc>0).length+' 条</strong>检出了微塑料。':
         '全球共 <strong>'+count+' 条</strong>海面观测记录。<br>同一位置可能有多次采样。';
-      const links=circle?action("story","回到尼莫点　→","action"):action("circle","尼莫点周围　→","action");
+      const links=circle?'<button class="action" data-at="gap">试选补采点</button>'+action("story","回尼莫点"):action("circle","尼莫点周围　→","action");
       return open+'NOAA 海面观测 · 1972—2024</div><h1>'+(circle?"尼莫点周围":"实测位置")+'</h1>'+
         '<p>'+text+'</p><div id="at-reading" aria-live="polite">'+reading()+'</div>'+
         '<div class="sv-actions">'+links+action("global","全球分布")+'</div></section>';
@@ -254,6 +291,12 @@
     if(stationMode()){
       const circle=layer==="circle";
       if(circle)a.ring(nemo,nemo.km,a.sea,"06");
+      if(circle&&gap){
+        const center=a.project(gap);
+        a.ring(gap,gap.km,"#ffa755","32");
+        a.dot(center,"#ffa755",5.5,true);
+        a.label(center,"补采候选点",0,-29,null,"coast");
+      }
       const points=circle?nearby:stations;
       const r=circle?(a.small?3:4.3):Math.min(3.8,Math.max(1.45,a.r/190));
       // Preserve every record in the lookup; coalesce only overlapping screen symbols.
@@ -272,7 +315,7 @@
     if(layer!=="stations"){
       const p=a.project(nemo);
       a.dot(p,a.white,3.6);
-      a.label(p,"尼莫点",0,layer==="circle"?-29:24,null,"");
+      a.label(p,"尼莫点",gap?(a.small?-45:-83):0,gap?-12:layer==="circle"?-29:24,null,"");
     }
     if(probe){
       const p=a.project(probe);
@@ -299,6 +342,15 @@
     if(e.target.id==="at-time"){pause();advance(+e.target.value)}
   });
   $("panel").addEventListener("click",e=>{
+    if(e.target.dataset.at==="gap"&&layer==="circle"&&observations.ready){
+      gap=gap?null:findGap(nearby);
+      probe=null;
+      $("panel").innerHTML=panel(false);
+      if(!e.detail)$("panel").querySelector('[data-at="gap"]').focus({preventScroll:true});
+      SeaMap.fly(target(),400);
+      SeaMap.paint();
+      return;
+    }
     if(e.target.dataset.at==="retry"){
       const data=source();
       load(data);
