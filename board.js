@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const classroom=document.documentElement.hasAttribute("data-classroom");
   const prefix="OceanSeek.board.";
   const kmText=km=>Math.round(km).toLocaleString("en-US")+" km";
   const score=km=>Math.min(1000,Math.round(1000*km/2688.22));
@@ -39,7 +40,7 @@
   const offline=new Map();
   function syncLocal(){
     if(temporary)return;
-    const history=load("rounds",[]), mine=load("me",null);
+    const history=load("rounds",[]), mine=classroom&&load("me",null);
     rounds=Array.isArray(history)?history.filter(validRound).slice(0,20):[];
     me=validEntry(mine)?mine:null;
   }
@@ -53,6 +54,23 @@
     store("rounds",rounds);
     return round;
   }
+  function latest(){
+    syncLocal();
+    return rounds[0]?.points.map(({lat,lon})=>({lat,lon}))||null;
+  }
+  function measure(points){
+    if(!validPoints(points))return null;
+    const shots=points.map(({lat,lon})=>({lat,lon,shore:OSGeo.query(lat,lon)}));
+    return shots.some(p=>p.shore.land||!Number.isFinite(p.shore.km))?null:shots;
+  }
+  function importRound(points){
+    if(pending?.post)return false;
+    const shots=measure(points);
+    const round=shots&&save(shots);
+    if(!round)return false;
+    open("submit",round);
+    return true;
+  }
 
   const dialog=document.createElement("dialog");
   dialog.id="os-board";
@@ -63,9 +81,10 @@
       <button type="button" id="ob-close">返回游戏 <span aria-hidden="true">×</span></button>
     </div>
     <div class="ob-tabs">
-      <button type="button" id="ob-rank-tab">排行榜</button>
+      <button type="button" id="ob-rank-tab">${classroom?"课堂榜":"本机榜"}</button>
       <button type="button" id="ob-history-tab">我的分数</button>
-      <button type="button" id="ob-refresh">刷新</button>
+      ${classroom?'<button type="button" id="ob-refresh">刷新</button>':
+        '<button type="button" data-join-class>加入课堂</button>'}
     </div>
     <div id="ob-local" hidden>浏览器存储不可用，记录仅在本页保留。</div>
     <div id="ob-message" role="status" aria-live="polite" hidden></div>
@@ -78,10 +97,11 @@
         <input id="ob-name" maxlength="12" autocomplete="off" spellcheck="false" required
           placeholder="输入昵称" aria-describedby="ob-name-rule">
         <p id="ob-name-rule">1–12 个汉字、字母、数字、下划线或短横线，词间可留一个空格。</p>
-        <p>确认后发送昵称、本局三个游戏落点和匿名编号。榜上只显示昵称、分数、离岸距离和名次。</p>
-        <p>同一浏览器保留最高分，昵称以最近一次提交为准。</p>
+        ${classroom?
+          '<p>确认后把昵称、三个落点和匿名编号发给课堂电脑。</p><p>同一浏览器取最高分，昵称以最近一次提交为准。</p>':
+          '<p>本机榜仅此浏览器可见，同名保留最高分。</p>'}
         <div class="ob-send-row">
-          <button id="ob-send" type="submit">确认上榜</button>
+          <button id="ob-send" type="submit"></button>
           <button id="ob-copy" type="button">复制分数</button>
         </div>
         <p id="ob-copy-status" role="status" hidden></p>
@@ -113,12 +133,13 @@
       </details>
     </section>
     <section id="ob-history" hidden>
-      <p>此浏览器保留最近 20 局。选择一局，确认后才会上榜。</p>
+      <p>此浏览器保留最近 20 局。${classroom?"选择一局，确认后才会上榜。":"选择一局，可保存到本机榜或复制分数。"}</p>
       <div id="ob-logs"></div>
     </section>
     <p id="ob-rules">每局取三次落点中最远的一次。离岸约 2,688 公里得满分 1,000 分，同分并列。</p>`;
   document.body.append(dialog);
   const $=id=>dialog.querySelector("#ob-"+id);
+  if(!classroom)$("entries").closest("table").before($("import"));
   const element=(tag,text)=>{
     const node=document.createElement(tag);
     node.textContent=text;
@@ -138,7 +159,8 @@
     );
   }
   function ranking(){
-    const table=$("rank").querySelector("table");
+    if(!classroom)return offlineTable();
+    const table=$("entries").closest("table");
     table.hidden=!board?.entries.length;
     $("entries").replaceChildren();
     $("count").textContent=!board?"":board.total?
@@ -156,27 +178,54 @@
       target.append(row);
     }
   }
-  function offlineTable(saveChanges=false){
-    if(!saveChanges&&!temporary){
-      const list=load("offline",[]);
-      offline.clear();
-      if(Array.isArray(list))for(const item of list){
-        if(validEntry(item))offline.set(item.name,item);
-      }
+  function loadOffline(){
+    if(temporary)return;
+    const list=load("offline",[]);
+    offline.clear();
+    if(Array.isArray(list))for(const item of list){
+      if(validEntry(item))offline.set(item.name,item);
     }
+  }
+  function offlineTable(saveChanges=false){
+    if(!saveChanges)loadOffline();
     const list=[...offline.values()].sort((a,b)=>b.score-a.score||b.km-a.km||a.name.localeCompare(b.name));
     list.forEach((item,i)=>{
       item.rank=i&&list[i-1].score===item.score?list[i-1].rank:i+1;
     });
     if(saveChanges)store("offline",list);
-    rows($("offline"),list);
-    $("offline-count").textContent="本机榜 · "+list.length+" 人";
-    $("offline").closest("table").hidden=$("clear").hidden=!list.length;
+    const target=$(classroom?"offline":"entries");
+    rows(target,list);
+    if(classroom)$("offline-count").textContent="本机榜 · "+list.length+" 人";
+    else $("count").textContent=list.length?"本机共 "+list.length+" 人，同名保留最高分。":
+      "完成一局后，可以把分数存到本机榜。";
+    target.closest("table").hidden=$("clear").hidden=!list.length;
     $("clear").textContent="清空本机榜";
     $("local").hidden=!temporary;
   }
+  function addBest(name,points){
+    const shots=measure(points);
+    if(!shots)return false;
+    const km=Math.max(...shots.map(p=>p.shore.km));
+    const item={name,score:score(km),km:Math.round(km)};
+    const best=offline.get(name);
+    if(!best||best.score<item.score||(best.score===item.score&&best.km<item.km))offline.set(name,item);
+    return true;
+  }
+  function saveLocal(name,round){
+    loadOffline();
+    if(!validRound(round)||!addBest(name,round.points)){
+      message("请从我的分数里重新选择一局。",true);
+      return;
+    }
+    store("nickname",name);
+    offlineTable(true);
+    show("rank");
+    const best=offline.get(name);
+    message(name+" · 最高 "+best.score+" 分 · 本机第 "+best.rank+" 名");
+  }
   function merge(){
-    offlineTable();
+    message();
+    loadOffline();
     const text=$("chat").value;
     $("chat").value="";
     let count=0;
@@ -190,13 +239,7 @@
         const [lat,lon]=pair.split(",").map(Number);
         return {lat,lon};
       });
-      if(!validPoints(points))continue;
-      const shots=points.map(p=>OSGeo.query(p.lat,p.lon));
-      if(shots.some(s=>s.land||!Number.isFinite(s.km)))continue;
-      const km=Math.max(...shots.map(s=>s.km)),item={name,score:score(km),km:Math.round(km)};
-      const best=offline.get(name);
-      if(!best||best.score<item.score||(best.score===item.score&&best.km<item.km))offline.set(name,item);
-      count++;
+      if(addBest(name,points))count++;
     }
     offlineTable(true);
     $("merged").textContent=count?"已复算 "+count+" 条分数码。":"未找到有效的分数码，请粘贴含 [OS1|…] 的完整消息。";
@@ -241,8 +284,9 @@
     for(const round of rounds){
       const row=document.createElement("div");
       const detail=element("div",round.score+" 分 · "+kmText(round.km));
-      detail.append(element("small",fmt.format(round.time)+(round.sent?" · 已提交":" · 仅本机")));
-      const button=element("button",round.sent?"重新提交":"提交分数");
+      const status=classroom?(round.sent?" · 已提交":" · 仅本机"):"";
+      detail.append(element("small",fmt.format(round.time)+status));
+      const button=element("button",classroom?(round.sent?"重新提交":"提交分数"):"保存分数");
       button.onclick=()=>show("submit",round);
       row.append(detail,button);
       list.append(row);
@@ -251,8 +295,8 @@
   function busy(){
     const sending=pending?.post===true;
     $("send").disabled=$("name").disabled=$("rank-tab").disabled=$("history-tab").disabled=sending;
-    $("refresh").disabled=!!pending;
-    $("send").textContent=sending?"正在提交…":"确认上榜";
+    if(classroom)$("refresh").disabled=!!pending;
+    $("send").textContent=classroom?(sending?"正在提交…":"确认上榜"):"保存到本机榜";
   }
   function cancelRead(){
     if(pending&&!pending.post){
@@ -268,7 +312,7 @@
     for(const key of ["rank","history","submit"])$(key).hidden=key!==page;
     $("rank-tab").setAttribute("aria-pressed",page==="rank");
     $("history-tab").setAttribute("aria-pressed",page!=="rank");
-    $("refresh").hidden=page!=="rank";
+    if(classroom)$("refresh").hidden=page!=="rank";
     $("local").hidden=!temporary;
     dialog.scrollTop=0;
     message();
@@ -287,7 +331,7 @@
       $("name").removeAttribute("aria-invalid");
     }
   }
-  async function request(post=false){
+  async function request(post=false,quiet=false){
     if(pending)return;
     const round=selected, name=$("name").value;
     if(post&&!validName(name)){
@@ -296,10 +340,14 @@
       $("name").focus();
       return;
     }
+    if(!classroom){
+      if(post)saveLocal(name,round);
+      return;
+    }
     const job={post,abort:new AbortController()};
     pending=job;
     busy();
-    message(post?"正在提交，服务器会重新计算三个落点。":"正在更新排行榜…");
+    if(!quiet)message(post?"正在提交分数…":"正在更新排行榜…");
     const timer=setTimeout(()=>job.abort.abort(),10000);
     try{
       const options={credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:job.abort.signal};
@@ -310,7 +358,7 @@
         options.headers={"Content-Type":"application/json"};
         options.body=JSON.stringify({token:token(),name,points});
       }
-      const response=await fetch(window.OSBoard.api.replace(/\/+$/,"")+"/api/board",options);
+      const response=await fetch(location.origin+"/api/board",options);
       const data=await response.json().catch(()=>null);
       if(pending!==job)return;
       if(!response.ok||data?.error){
@@ -363,7 +411,7 @@
       }catch{}
       dialog.showModal();
     }
-    if(tab==="rank")request();
+    if(classroom&&tab==="rank")request();
   }
   function close(){
     if(dialog.open)dialog.close();
@@ -378,9 +426,14 @@
     else history.replaceState(null,"","#explore");
   });
   $("close").onclick=close;
-  $("rank-tab").onclick=()=>{show("rank");request()};
+  $("rank-tab").onclick=()=>{show("rank");if(classroom)request()};
   $("history-tab").onclick=()=>{syncLocal();show("history")};
-  $("refresh").onclick=()=>request();
+  if(classroom){
+    $("refresh").onclick=()=>request();
+    setInterval(()=>{
+      if(dialog.open&&tab==="rank"&&!document.hidden&&!$("import").open)request(false,true);
+    },8000);
+  }
   $("name").oninput=()=>{
     $("name").removeAttribute("aria-invalid");
     copyFeedback();
@@ -393,11 +446,12 @@
   };
   $("merge").onclick=merge;
   $("clear").onclick=()=>{
-    if(!confirm("清空本机榜？线上榜和个人记录会保留。"))return;
+    if(!confirm("清空本机榜？个人记录会保留。"))return;
+    message();
     offline.clear();
     offlineTable(true);
     $("merged").textContent="本机榜已清空。";
   };
   $("form").onsubmit=e=>{e.preventDefault();request(true)};
-  window.OSBoard = {api:"https://oceanseek-class-ranks.reassuringamber16.chatgpt.site",save,open,close};
+  window.OSBoard = {classroom,save,open,close,latest,importRound};
 })();

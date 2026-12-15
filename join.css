@@ -1,0 +1,17 @@
+#os-join {width:min(91vw,430px);padding:clamp(22px,5vw,32px);font-size:16px}
+#os-join h2 {margin:0 0 12px;font-size:27px;font-weight:600}
+#os-join .oj-close {float:right}
+#os-join p {line-height:1.65;font-size:15px}
+#os-join form {position:static;float:none;margin-top:21px}
+#os-join input[inputmode] {
+  display:block;width:100%;padding:13px 16px;
+  font:600 24px var(--mono);letter-spacing:.12em;
+  color:var(--ink);background:#061524;border:1px solid #578295;border-radius:10px;
+}
+#os-join input::placeholder {font:400 17px sans-serif;letter-spacing:.04em;color:#91aabe}
+#os-join label {display:flex;align-items:center;gap:.5em;font-size:15px;color:var(--mist);margin:15px 0 0}
+#os-join label[hidden] {display:none}
+#os-join input[type=checkbox] {width:17px;height:17px;accent-color:var(--sea)}
+#os-join output {display:block;min-height:1.5em;margin:12px 0;color:var(--sun);font-size:14px}
+#os-join button[type=submit] {width:100%;font-family:inherit;font-size:17px;font-weight:600;line-height:48px;background:var(--sea);color:#04242d;border-radius:28px}
+.ob-entry .join-link {color:var(--sea)}

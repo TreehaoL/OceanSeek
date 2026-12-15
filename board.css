@@ -55,7 +55,7 @@
 #os-board .ob-tabs {top:68px;border-bottom:1px solid var(--edge);justify-content:flex-start;gap:22px;margin-bottom:16px}
 #os-board .ob-tabs button {border-bottom:2px solid transparent;color:var(--mist)}
 #os-board .ob-tabs button[aria-pressed=true] {color:var(--sea);border-color:var(--sea);font-weight:600}
-#os-board #ob-refresh {margin-left:auto;color:var(--sea);font-size:14px}
+#os-board :is(#ob-refresh,[data-join-class]) {margin-left:auto;color:var(--sea);font-size:14px;white-space:nowrap}
 #os-board p,#ob-local,#ob-message {font-size:14px;line-height:1.65;color:var(--mist)}
 #ob-local,#ob-message {margin:10px 0;overflow-wrap:anywhere}
 #os-board #ob-message {color:var(--sea)}
@@ -108,6 +108,7 @@
 #os-board #ob-copy,#os-board #ob-clear {padding-inline:5px;color:var(--mist)}
 #os-board #ob-copy-status,#os-board #ob-merged {margin:8px 0 0;color:var(--sea)}
 #ob-import {border-top:1px solid var(--edge);margin-top:15px}
+html:not([data-classroom]) #ob-import {border-top:0;margin-top:0}
 #ob-import summary {cursor:pointer;color:var(--mist);font-size:14px;padding:12px 0}
 #ob-import summary:hover,#ob-import[open] summary {color:var(--sea)}
 #os-board #ob-import p {font-size:13px}

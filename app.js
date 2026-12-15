@@ -31,11 +31,13 @@
   }
   function boardLinks(){
     if(g.draft||!window.OSBoard)return "";
+    const live=OSBoard.classroom;
     const result=g.round?'<span>本局 <b>'+g.round.score+'</b> 分</span>'+
-      btn("submit","提交分数","ob-submit"):(best?'<span>个人最远 '+format(best)+' km</span>':"");
+      btn("submit",live?"提交分数":"保存分数","ob-submit"):(best?'<span>个人最远 '+format(best)+' km</span>':"");
     return '<div class="ob-entry">'+result+'<div>'+
-      btn("board","排行榜","ob-link")+'<span aria-hidden="true"> / </span>'+
-      btn("records","我的分数","ob-link")+'</div></div>';
+      btn("board",live?"课堂榜":"本机榜","ob-link")+'<span aria-hidden="true"> / </span>'+
+      btn("records","我的分数","ob-link")+
+      (live?"":'<span aria-hidden="true"> / </span><button class="ob-link join-link" data-join-class>加入课堂</button>')+'</div></div>';
   }
   function challenge(){
     const n=g.shots.length, p=active(), d=g.draft;
@@ -398,7 +400,11 @@
     if(key!=="recycle")OSRecycle.close();
     if($("sv-lab").open)$("sv-lab").close();
     if(key==="demo"){play();return}
-    if(key==="board"&&window.OSBoard){
+    if(key.startsWith("round=")&&window.OSBoard?.classroom){
+      history.replaceState(null,"",location.pathname);
+      change(0,true);
+      OSClassroom.restore(key.slice(6));
+    }else if(key==="board"&&window.OSBoard){
       change(0,true);
       OSBoard.open("rank",null,false);
     }else if(key==="recycle"){
