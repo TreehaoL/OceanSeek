@@ -332,6 +332,12 @@
         personal(true);
         message("已提交。榜上保留你在此浏览器的最高分。");
       }else{
+        const current=me&&board.entries.find(e=>e.name===me.name&&e.score===me.score&&e.km===me.km);
+        if(current){
+          me=current;
+          store("me",me);
+        }
+        personal(!!current);
         ranking();
         message();
       }
