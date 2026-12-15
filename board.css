@@ -1,0 +1,139 @@
+.ob-entry,.ob-entry>div {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  color:var(--mist);
+  font-size:clamp(13px,1vw,17px);
+}
+.ob-entry {margin-top:clamp(7px,1.6vh,20px);gap:0 clamp(10px,1.2vw,25px)}
+.ob-entry>div {gap:8px;flex-wrap:nowrap}
+.ob-entry>div>span {color:#62819c}
+.ob-entry button {min-height:40px;white-space:nowrap}
+.ob-entry .ob-submit {font-weight:600;color:var(--sea)}
+.ob-entry .ob-submit:hover {color:#cefdf5}
+.ob-entry b {font:600 1.2em var(--mono);color:var(--sun)}
+#os-board {
+  box-sizing:border-box;
+  width:min(540px,94vw);
+  max-width:94vw;
+  max-height:92vh;
+  max-height:92dvh;
+  padding:0 clamp(16px,4.5vw,32px) 22px;
+  background:#0a1c2c;
+  overflow:auto;
+  overscroll-behavior:contain;
+  font-size:15px;
+  line-height:1.55;
+  scroll-padding-top:124px;
+}
+#os-board button {
+  width:auto;
+  min-height:44px;
+  border-radius:0;
+  background:none;
+  font:inherit;
+  color:var(--sea);
+}
+#os-board button:enabled:hover {color:var(--ink)}
+#os-board h2 {font-size:clamp(24px,5vw,30px);margin:0}
+#os-board .ob-top,#os-board .ob-tabs,#ob-person,#ob-logs>div {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+#os-board .ob-top,#os-board .ob-tabs {
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:#0a1c2c;
+}
+#os-board .ob-top {height:68px;padding-top:7px}
+#os-board #ob-close {font-size:14px;color:var(--mist)}
+#ob-close span {margin-left:5px;font:21px/1 sans-serif;vertical-align:-1px}
+#os-board .ob-tabs {top:68px;border-bottom:1px solid var(--edge);justify-content:flex-start;gap:22px;margin-bottom:16px}
+#os-board .ob-tabs button {border-bottom:2px solid transparent;color:var(--mist)}
+#os-board .ob-tabs button[aria-pressed=true] {color:var(--sea);border-color:var(--sea);font-weight:600}
+#os-board #ob-refresh {margin-left:auto;color:var(--sea);font-size:14px}
+#os-board p,#ob-local,#ob-message {font-size:14px;line-height:1.65;color:var(--mist)}
+#ob-local,#ob-message {margin:10px 0;overflow-wrap:anywhere}
+#os-board #ob-message {color:var(--sea)}
+#os-board #ob-message.ob-error,#os-board #ob-local {color:var(--sun)}
+#ob-person {
+  color:var(--ink);
+  background:#87e8dc0c;
+  border-left:2px solid var(--sea);
+  margin:12px 0;
+  padding:10px 12px;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  overflow-wrap:anywhere;
+  font-size:14px;
+  font-variant-numeric:tabular-nums;
+}
+#ob-person strong {font-weight:600;color:var(--sea)}
+#ob-result {font:500 clamp(18px,4.8vw,26px)/1.55 var(--mono);color:var(--sun);margin:3px 0 15px}
+#os-board form {float:none;position:static}
+#os-board form label {color:var(--ink)}
+#os-board input,#os-board textarea {
+  box-sizing:border-box;
+  display:block;
+  width:100%;
+  margin:7px 0 6px;
+  font:inherit;
+  font-size:16px;
+  color:var(--ink);
+  background:#061624;
+  border:1px solid #86a3bf66;
+  border-radius:9px;
+  padding:10px 12px;
+}
+#os-board input:focus,#os-board textarea:focus {outline:1px solid var(--sea)}
+#os-board textarea {resize:vertical;min-height:72px;font-size:14px;overflow-wrap:anywhere}
+#os-board input[aria-invalid=true] {outline:1px solid var(--sun)}
+#os-board form p {margin-bottom:7px;font-size:13px}
+#os-board .ob-send-row {display:flex;align-items:center;gap:14px;margin-top:14px}
+#os-board .ob-send-row button {white-space:nowrap;font-size:14px}
+#os-board #ob-send,#os-board #ob-merge {
+  display:block;
+  flex:1;
+  min-height:46px;
+  border-radius:30px;
+  color:#062631;
+  background:var(--sea);
+  font-weight:600;
+}
+#os-board #ob-send:enabled:hover,#os-board #ob-merge:hover {background:#b5fff1}
+#os-board #ob-copy,#os-board #ob-clear {padding-inline:5px;color:var(--mist)}
+#os-board #ob-copy-status,#os-board #ob-merged {margin:8px 0 0;color:var(--sea)}
+#ob-import {border-top:1px solid var(--edge);margin-top:15px}
+#ob-import summary {cursor:pointer;color:var(--mist);font-size:14px;padding:12px 0}
+#ob-import summary:hover,#ob-import[open] summary {color:var(--sea)}
+#os-board #ob-import p {font-size:13px}
+#ob-offline-count {text-align:left;color:var(--sea);margin-top:8px}
+#ob-logs>div {padding:11px 0;border-bottom:1px solid var(--edge);font-variant-numeric:tabular-nums}
+#ob-logs small {display:block;color:var(--mist);margin-top:3px}
+#ob-logs p {padding:16px 0}
+#os-board table {width:100%;border-collapse:collapse;table-layout:fixed;margin-top:7px;font-size:14px}
+#os-board :is(th,td) {padding:10px 0;border-bottom:1px solid var(--edge);text-align:right}
+#os-board th {font-weight:400;color:var(--mist);font-size:13px}
+#os-board :is(th,td):first-child {text-align:left;width:13%}
+#os-board :is(th,td):nth-child(2) {text-align:left;overflow-wrap:anywhere;padding-right:6px}
+#os-board :is(th,td):nth-child(3) {width:16%}
+#os-board :is(th,td):last-child {width:26%}
+#os-board td:not(:nth-child(2)) {font-family:var(--mono)}
+#os-board td:nth-child(3) {color:var(--sea)}
+#os-board tbody tr:nth-child(-n+3) td:first-child {color:var(--sun)}
+#os-board #ob-rules {margin-top:15px;font-size:12px;color:#90afc5}
+@media(max-width:800px) {
+  .ob-entry {margin:4px 0 0;gap:0 14px}
+  .ob-entry>div {margin-left:auto}
+  .ob-entry>div:only-child {margin-left:0}
+  .ob-entry button {min-height:36px}
+}
+@media(max-width:395px) {
+  .ob-entry,.ob-entry>div {gap:0 8px;font-size:12px}
+  #os-board table {font-size:13px}
+  #os-board .ob-tabs {gap:16px}
+}

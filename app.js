@@ -8,7 +8,7 @@
   const small=()=>stage.clientWidth<=800;
   const close=()=>({...nemo,zoom:small()?1.46:1.75});
   const focus=p=>({...p,zoom:Math.min(8,Math.max(1.1,4000/p.shore.km))});
-  const game=()=>({shots:[],selected:-1,draft:null,compare:false});
+  const game=()=>({shots:[],selected:-1,draft:null,compare:false,round:null});
   const S=OSSolver, ocean=OSSurvey;
   let g=game(), free=null, solution=false;
   let scene=0, detail=null, best=0, views=[], replay=null, frame=0, expand=null;
@@ -29,6 +29,14 @@
       return '<button data-act="view'+i+'" '+(p?'aria-pressed="'+current+'"':'disabled')+' class="'+(current?'current':'')+'"><span>第'+"一二三"[i]+'次</span><b>'+(p?distance(p)+' <small>km</small>':'—')+'</b></button>';
     }).join("")+'</div>';
   }
+  function boardLinks(){
+    if(g.draft||!window.OSBoard)return "";
+    const result=g.round?'<span>本局 <b>'+g.round.score+'</b> 分</span>'+
+      btn("submit","提交分数","ob-submit"):(best?'<span>个人最远 '+format(best)+' km</span>':"");
+    return '<div class="ob-entry">'+result+'<div>'+
+      btn("board","排行榜","ob-link")+'<span aria-hidden="true"> / </span>'+
+      btn("records","我的分数","ob-link")+'</div></div>';
+  }
   function challenge(){
     const n=g.shots.length, p=active(), d=g.draft;
     if(d){
@@ -38,9 +46,8 @@
     }
     if(!p){
       return heading(n?"还剩 "+(3-n)+" 次机会":"反向图寻",n?"选择下一个点":"寻找离岸<br>最远的海",
-        n?"转一转地球，找一片比上次更远的海。":"点海面，选一个离陆地最远的地方。三次机会，取最好成绩。小岛也算陆地。")+
-        scores()+act("center","选准星位置",btn("random","随机转一转"))+
-        (best?'<div class="hint record">个人纪录　'+format(best)+' km</div>':"");
+        n?"转一转地球，找一片比上次更远的海。":"在海上选三个点，离岸越远，分数越高。只取最高分，小岛也算陆地。")+
+        scores()+act("center","选准星位置",btn("random","随机转一转"));
     }
     if(n===3&&g.compare){
       const diff=nemo.km-Math.round(leader().shore.km);
@@ -80,7 +87,7 @@
         detail.island?a.en:near?"从橙点到"+near.name+"的地图标记约 "+format(near.km)+" 公里。":"橙点标出了离你最近的岸边。")+
         '<div class="coords">'+coord(a)+'</div>'+act("back",detail.island?"回到尼莫点":"回到落点",btn("find","查找地点"));
     }
-    return [challenge,solution?answer:()=>S.html(),()=>ocean.panel(),atlas][scene]();
+    return [()=>challenge()+boardLinks(),solution?answer:()=>S.html(),()=>ocean.panel(),atlas][scene]();
   }
   function finish(){
     S.stop();solution=true;render();address();M.fly(close(),1050);
@@ -216,6 +223,7 @@
     const p=g.draft;
     g.selected=g.shots.push(p)-1;
     g.draft=null;
+    if(g.shots.length===3)g.round=window.OSBoard?.save(g.shots);
     if(p.shore.km>best){
       best=p.shore.km;
       try{localStorage.setItem("OceanSeek.best",String(best))}catch{}
@@ -253,6 +261,9 @@
     try{history.replaceState(null,"","#"+hash)}catch{}
   }
   const actions={
+    board:()=>OSBoard.open("rank"),
+    records:()=>OSBoard.open("history"),
+    submit:()=>OSBoard.open("submit",g.round),
     center:()=>M.pick(M.center()),
     random:()=>M.fly({lat:Math.random()*112-56,lon:Math.random()*360-180,zoom:1},950),
     commit,clear:()=>{g.draft=null;render()},
@@ -375,9 +386,30 @@
     if(/^[123]$/.test(e.key))change(+e.key-1);
   });
   function route(){
-    const key=location.hash.slice(1);
+    const url=new URL(location.href);
+    const key=location.hash.slice(1)||url.searchParams.get("p")||"";
+    // A query link survives Office's separate handling of hyperlink fragments.
+    if(url.searchParams.has("p")){
+      url.searchParams.delete("p");
+      try{history.replaceState(null,"",url)}catch{}
+    }
+    if($("notes").open)$("notes").close();
+    if(key!=="board")window.OSBoard?.close();
+    if(key!=="recycle")OSRecycle.close();
+    if($("sv-lab").open)$("sv-lab").close();
     if(key==="demo"){play();return}
-    if(key==="pearl"){free=null;change(3,true);M.fly(pearl,0)}
+    if(key==="board"&&window.OSBoard){
+      change(0,true);
+      OSBoard.open("rank",null,false);
+    }else if(key==="recycle"){
+      change(0,true);
+      OSRecycle.open();
+      history.replaceState(null,"","#recycle");
+    }else if(key==="size"||key==="count"){
+      change(2,true,"near");
+      ocean.openLab(key);
+    }
+    else if(key==="pearl"){free=null;change(3,true);M.fly(pearl,0)}
     else if(key==="plastic"){change(2,true,"global");ocean.showScale()}
     else if(key==="distribution")change(2,true,"global");
     else if(["log","circle","stations"].includes(key))change(2,true,key);

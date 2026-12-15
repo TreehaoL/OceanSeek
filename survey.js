@@ -371,6 +371,10 @@
     mode="scale";
     showLab();
   }
+  function openLab(tab) {
+    mode=tab;
+    showLab();
+  }
   function showLab() {
     if(!active())return;
     stopScale();
@@ -382,6 +386,7 @@
       '</div><div class="sv-body">'+(mode==="scale"?scaleView():mode==="count"?countView(current()):sizeView())+'</div>';
     if(mode==="size")fragments();
     if(!lab.open){lab.showModal();lab.focus({preventScroll:true})}
+    try{history.replaceState(null,"","#"+(mode==="scale"?"plastic":mode))}catch{}
     if(mode==="scale")startScale();
     if(focus)lab.querySelector('button[data-sv="'+focus+'"]')?.focus({preventScroll:true});
   }
@@ -423,7 +428,9 @@
   });
   lab.addEventListener("click",click);
   lab.addEventListener("close",()=>{
+    if(lab.open)return;
     stopScale();
+    if(active())try{history.replaceState(null,"","#"+route)}catch{}
     if(active()&&current()){
       if(atlas.showing()){atlas.reset("log");route="log"}
       refresh(local?null:580);
@@ -450,5 +457,5 @@
   };
   lab.addEventListener("keydown",key);
   host.addEventListener("keydown",key);
-  window.OSSurvey={panel,overlay,legend,target,reset,showScale,get route(){return route}};
+  window.OSSurvey={panel,overlay,legend,target,reset,showScale,openLab,get route(){return route}};
 })();
