@@ -6,14 +6,10 @@
   const stage=$("stage"), host=$("panel");
   const active=()=>stage.dataset.scene==="2"&&!stage.hasAttribute("data-replay");
   const positive=all.filter(s=>s.conc>0).length;
-  const warm=["#8ba9c4","#ffdc9a","#ffb052","#ff8240","#ff5141"];
-  const band=n=>n===0?0:n<20?1:n<50?2:n<100?3:4;
   const number=n=>String(n).padStart(2,"0");
   const fmt=n=>Math.round(n).toLocaleString("en-US");
   const date=s=>s.date.replaceAll("-",".");
-  const directions=[[-5,-28,"大西洋"],[-12,72,"印度洋"],[-16,160,"太平洋"]];
   const maxId=all.reduce((a,s,j)=>s.conc>all[a].conc?j:a,0);
-  const ordered=all.map((s,i)=>i).sort((a,b)=>all[a].conc-all[b].conc);
   const list=()=>local?near:all;
   const current=()=>list()[chosen];
   const action=(id,str,cls="")=>'<button type="button" data-sv="'+id+'" class="'+cls+'">'+str+'</button>';
@@ -21,7 +17,7 @@
   const lab=document.createElement("dialog");
   lab.id="sv-lab";lab.setAttribute("aria-label","微塑料观察台");
   document.body.append(lab);
-  let local=false,chosen=-1,angle=0,mode="count",size=0,numbered=false;
+  let local=false,chosen=-1,mode="count",size=0,numbered=false;
   let scaleGlobe, animation=0, mass=75;
   const equator=40075;
   const scaleCanvas=document.createElement("canvas");
@@ -36,49 +32,50 @@
     if(lab.open)lab.close();
     local=where==="nemo";
     chosen=local?Math.max(0,Math.min(near.length-1,i)):-1;
-    angle=0;size=0;mode="count";numbered=false;
+    size=0;mode="count";numbered=false;
   }
   function target() {
     if(local)return {...nemo,zoom:1.93};
     if(current())return {...current(),zoom:1.45};
-    const [lat,lon]=directions[angle];
-    return {lat,lon,zoom:1};
+    return {lat:-5,lon:-28,zoom:1};
   }
   function legend() {
-    return local?"圆心为尼莫点　·　点击编号切换样本":"地球上每个点代表一份样本的平均采水位置";
+    return local?"点击编号查看样本":"点击采水点查看浓度　　● 检出　○ 记录为零";
   }
 
-  function matrix() {
-    return '<div class="sv-grid" aria-label="两艘帆船的公开记录，按原始数据顺序排列">'+
-      all.map((s,i)=>{
-        const title="第 "+(i+1)+" 份 · "+date(s)+" · "+s.conc+" ± "+s.error+" 粒/立方米";
-        return '<button type="button" data-sv="point:'+i+'" aria-pressed="'+(i===chosen)+'" title="'+title+
-         '" aria-label="'+title+'" style="--sv-color:'+warm[band(s.conc)]+'" class="'+(s.conc?"":"sv-zero")+'"></button>';
-      }).join("")+'</div><div class="sv-key">'+
-      ["记为 0","1–19","20–49","50–99","≥100"].map((str,i)=>'<span style="--sv-color:'+warm[i]+'">'+str+'</span>').join("")+"</div>";
-  }
   function chips() {
     return '<div class="sv-chips">'+near.map((s,i)=>'<button type="button" data-sv="point:'+i+
       '" aria-pressed="'+(i===chosen)+'" aria-label="第 '+(i+1)+' 份样本">'+number(i+1)+'</button>').join("")+'</div>';
   }
+  function sampleNav() {
+    const label="样本 "+number(chosen+1);
+    if(!active())return '<div class="sv-nav">'+label+'</div>';
+    const options=list().map((s,i)=>'<option value="'+i+'"'+(i===chosen?" selected":"")+'>'+
+      number(i+1)+'　'+date(s)+'　'+s.conc+' 粒/m³</option>').join("");
+    return '<div class="sv-nav">'+
+      '<label>'+label+'<select id="sv-pick" aria-label="按编号查看样本">'+options+'</select></label>'+
+      '<button type="button" data-sv="prev" aria-label="上一份样本">←</button>'+
+      '<button type="button" data-sv="next" aria-label="下一份样本">→</button></div>';
+  }
   function panel() {
     const s=current();
-    if(local)return '<section class="sv sv-local"><div class="overline">南太平洋 · 2018 年 3 月</div>'+
-      '<h1>尼莫点附近的海水</h1><div class="sv-sub">半径 2,688 公里的圆内，四份样本都检出了微塑料。</div>'+chips()+
-      '<div class="sv-station">样本 '+number(chosen+1)+'　·　距尼莫点 '+fmt(s.km)+' 公里</div>'+
-      '<div class="sv-metric">'+value(s)+'</div><div class="sv-note">± 表示论文报告的不确定度</div>'+
-      '<div class="sv-note sv-water">过滤 '+s.liters+' 升，约合 '+fmt(2*s.liters)+' 瓶 500 毫升的水。</div>'+
-      '<div class="sv-actions">'+action("count","看颗粒示意图　→","action")+action("global","返回全航程","link")+'</div></section>';
-    const focused=s?
-      '<div class="sv-selection"><div class="sv-inline"><span>第 '+(chosen+1)+' 份　·　'+date(s)+'</span>'+action("global","返回概览")+'</div>'+
-      '<div class="sv-inline"><span>'+value(s)+'</span>'+action("count","放大看　↗")+'</div></div>':
-      '<div class="sv-directions"><span>转向</span>'+directions.map((d,i)=>action("turn:"+i,d[2])).join("")+'</div>';
-    return '<section class="sv sv-world"><div class="overline">环球帆船赛 · 2017—2018</div>'+
-      '<h1>'+all.length+' 份有坐标的样本</h1><div class="sv-main"><strong>'+positive+
-      '</strong><span>份的微塑料浓度大于 0</span></div>'+
-      '<div class="sv-inline sv-hint"><span>一格一份，点击定位</span><span>粒 / 立方米</span></div>'+
-      matrix()+focused+
-      '<div class="sv-actions">'+action("nemo","看尼莫点的四份样本　→","action")+action("scale","全球有多少？","link")+'</div></section>';
+    if(!s){
+      const title=all.length+" 份样本";
+      const link=active()?'<button type="button" data-sv="point:0" title="按编号查看样本">'+title+'</button>':title;
+      return '<section class="sv sv-world"><div class="overline">环球帆船赛 · 2017—2018</div>'+
+        '<h1>海水里的微塑料</h1>'+
+        '<p>图上的 '+link+'来自两艘帆船。<br>其中 <strong>'+positive+' 份</strong>检出了微塑料。</p>'+
+        '<div class="sv-actions">'+action("nemo","去尼莫点　→","action")+action("scale","全球海洋塑料总量","link")+'</div></section>';
+    }
+    const heading=local?
+      '<div class="overline">南太平洋 · 2018 年 3 月</div><h1>尼莫点附近</h1>'+
+      '<p>半径 2,688 公里内的四份海水样本，<br>都检出了微塑料。</p>':
+      '<div class="overline">环球帆船赛 · '+date(s)+'</div><h1>微塑料浓度</h1>';
+    const note=local?"距尼莫点 "+fmt(s.km)+" 公里":s.ship;
+    return '<section class="sv sv-detail">'+heading+sampleNav()+
+      '<div class="sv-metric">'+value(s)+'</div>'+
+      '<div class="sv-note">'+note+(s.liters?'　·　过滤 '+s.liters+' 升':'')+'</div>'+
+      '<div class="sv-actions">'+action("count","放大看颗粒　→","action")+action("global","返回全航程","link")+'</div></section>';
   }
 
   function refresh(ms=750) {
@@ -88,33 +85,25 @@
     M.paint();
     if(ms!=null)M.fly(target(),ms);
   }
-  function inspect(i) {
+  function inspect(i,focus) {
     if(!active()||!list()[i])return;
     chosen=i;
     refresh(local?null:680);
+    if(focus)host.querySelector(focus)?.focus({preventScroll:true});
   }
   function marker(a,s,i) {
     const p=a.project(s);
     if(!a.visiblePoint(p))return;
-    const color=warm[band(s.conc)], selected=chosen===i;
-    const k=Math.min(1.4,Math.max(.76,a.r/a.zoom/300));
-    const sz=local?(selected?7.4:5.3)*(a.small?.54:1):k*(s.conc===0?3.8:3.4+Math.sqrt(s.conc)*.37);
-    const pen=a.pen;
-    if(s.conc>0) {
-      const radius=sz*(selected?4:3.1);
-      const glow=pen.createRadialGradient(p.x,p.y,sz*.35,p.x,p.y,radius);
-      glow.addColorStop(0,color+"c8");glow.addColorStop(.52,color+"5e");glow.addColorStop(1,color+"00");
-      pen.fillStyle=glow;pen.fillRect(p.x-radius,p.y-radius,radius*2,radius*2);
-    }
-    a.dot(p,color,sz,false,()=>inspect(i));
-    pen.beginPath();pen.arc(p.x,p.y,sz-.5,0,2*Math.PI);
-    pen.strokeStyle=s.conc?"#fff2ceab":"#f0f9ff";pen.lineWidth=1;pen.stroke();
+    const selected=chosen===i, pen=a.pen;
+    const k=Math.min(1.42,Math.max(.8,a.r/a.zoom/310));
+    const sz=local?(a.small?3.3:5):k*(selected?5.6:3.85);
+    a.dot(p,selected?a.gold:"#ffdfa5",sz,false,()=>inspect(i));
     if(!s.conc) {
-      pen.fillStyle="#122f49";pen.beginPath();pen.arc(p.x,p.y,sz*.66,0,2*Math.PI);pen.fill();
+      pen.fillStyle="#0a2940";pen.beginPath();pen.arc(p.x,p.y,sz*.54,0,2*Math.PI);pen.fill();
     }
     if(selected) {
-      pen.beginPath();pen.arc(p.x,p.y,sz+(a.small?3:6),0,2*Math.PI);
-      pen.lineWidth=1.6;pen.strokeStyle="#fffaf3";pen.stroke();
+      pen.beginPath();pen.arc(p.x,p.y,sz+(a.small?4:6),0,2*Math.PI);
+      pen.lineWidth=1.45;pen.strokeStyle="#fffaf3";pen.stroke();
     }
   }
   function overlay(a) {
@@ -132,21 +121,8 @@
         a.label(p,number(i+1),x,y,()=>inspect(i),"sample"+(chosen===i?" selected":""));
       });
     } else {
-      for(const i of ordered)if(i!==chosen)marker(a,all[i],i);
-      if(current()) {
-        marker(a,current(),chosen);
-        a.label(a.project(current()),"第 "+(chosen+1)+" 份 · "+current().conc+" 粒/m³",0,-43,null,"coast");
-      } else {
-        // At most two measured values; no interpolation between sampling positions.
-        const used=[];
-        for(let j=ordered.length-1;j>=0&&used.length<(a.small?1:2);j--){
-          const i=ordered[j],p=a.project(all[i]);
-          if(p.z<.36||all[i].conc<40||!a.visiblePoint(p)||
-              used.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<145))continue;
-          a.label(p,all[i].conc+" 粒/m³",p.x>a.cx?54:-54,p.y>a.cy?45:-45,()=>inspect(i),"coast");
-          used.push(p);
-        }
-      }
+      all.forEach((s,i)=>{if(i!==chosen)marker(a,s,i)});
+      if(current())marker(a,current(),chosen);
     }
     a.pen.restore();
   }
@@ -340,22 +316,23 @@
     if(mode==="scale")startScale();
     if(focus)lab.querySelector('button[data-sv="'+focus+'"]')?.focus({preventScroll:true});
   }
+  function adjacent(d) {
+    const n=list().length;
+    if(chosen<0)return d>0?0:n-1;
+    return (chosen+d+n)%n;
+  }
   function click(e) {
     if(!active())return;
     const id=e.target.closest("[data-sv]")?.dataset.sv;
     if(!id)return;
     const [cmd,arg]=id.split(":");
-    if(cmd==="turn") {
-      angle=+arg;chosen=-1;refresh(960);
-    } else if(cmd==="global"||cmd==="nemo") {
+    if(cmd==="global"||cmd==="nemo") {
       reset(cmd);refresh(1100);
+      if(!e.detail)host.querySelector(local?"#sv-pick":'[data-sv="nemo"]').focus({preventScroll:true});
     } else if(cmd==="point"||cmd==="prev"||cmd==="next") {
-      const i=cmd==="point"?+arg:(chosen+(cmd==="next"?1:-1)+list().length)%list().length;
+      const i=cmd==="point"?+arg:adjacent(cmd==="next"?1:-1);
       if(lab.open){chosen=i;showLab()}
-      else {
-        inspect(i);
-        if(e.detail===0)host.querySelector('button[data-sv="point:'+i+'"]')?.focus({preventScroll:true});
-      }
+      else inspect(i,cmd==="point"?(e.detail?null:"#sv-pick"):'[data-sv="'+cmd+'"]');
     } else if(cmd==="scale")showScale();
     else if(cmd==="mass") {
       cancelAnimationFrame(animation);
@@ -372,12 +349,19 @@
     } else if(cmd==="close")lab.close();
   }
   host.addEventListener("click",click);
+  host.addEventListener("change",e=>{
+    if(e.target.id==="sv-pick")inspect(+e.target.value,"#sv-pick");
+  });
   lab.addEventListener("click",click);
   lab.addEventListener("close",()=>{
     stopScale();
-    if(active()&&current())refresh(local?null:580);
+    if(active()&&current()){
+      refresh(local?null:580);
+      host.querySelector('[data-sv="count"]').focus({preventScroll:true});
+    }
   });
   const key=e=>{
+    if(e.target.id==="sv-pick"){e.stopPropagation();return}
     if(!active()||!["ArrowLeft","ArrowRight"].includes(e.key))return;
     if(!lab.open&&!e.target.closest("[data-sv]"))return;
     if(lab.open&&mode==="scale"&&e.target.id==="sv-mass")return;
@@ -389,9 +373,9 @@
       return;
     }
     if(lab.open&&mode==="size"){size=(size+3+d)%3;showLab();return}
-    const i=(chosen+d+list().length)%list().length;
+    const i=adjacent(d);
     if(lab.open){chosen=i;showLab()}
-    else {inspect(i);host.querySelector('[data-sv="point:'+i+'"]')?.focus({preventScroll:true})}
+    else inspect(i,'[data-sv="'+(d>0?"next":"prev")+'"]');
   };
   lab.addEventListener("keydown",key);
   host.addEventListener("keydown",key);
