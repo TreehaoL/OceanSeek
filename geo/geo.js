@@ -182,33 +182,51 @@
     return {land: km < 1e-7 || isLand(lat, lon), km, lat: nearLat, lon: nearLon};
   }
 
-  function search() {
-    let cells = [], best = {km: -1};
-    const history = [];
+  function trace() {
+    let cells = [], best = null, tested = 0;
+    const rounds = [];
     for (let lat = -75; lat <= 75; lat += 30) {
-      for (let lon = -165; lon <= 165; lon += 30) cells.push({lat, lon});
+      for (let lon = -165; lon <= 165; lon += 30) cells.push({lat, lon, parent: -1});
     }
     // Distance to a set can increase by at most the distance moved. Drop cells
     // whose center + corner bound cannot beat the current best ocean center.
     for (let half = 15; half > 0.00005; half /= 2) {
       const prev = best, next = [];
-      for (const cell of cells) {
+      let winner = null, upper = 0;
+      for (const [id, cell] of cells.entries()) {
         const {lat, lon} = cell;
-        const {land, km} = query(lat, lon);
-        if (!land && km > best.km) best = {lat, lon, km};
+        const shore = query(lat, lon);
         const maxCos = Math.cos(Math.max(0, Math.abs(lat) - half) * RAD);
-        cell.bound = (land ? 0 : km) + half * 112 * Math.hypot(1, maxCos);
+        const radius = half * 112 * Math.hypot(1, maxCos);
+        // For a land center, distance to the set of all land is zero.
+        const km = shore.land ? 0 : shore.km;
+        Object.assign(cell, {id, half, shore, km, radius, bound: km + radius});
+        if (!shore.land && (!winner || km > winner.km)) winner = cell;
+        upper = Math.max(upper, cell.bound);
       }
-      if (best !== prev) history.push(best);
-      for (const {lat, lon, bound} of cells) {
-        if (bound < best.km) continue;
+      if (winner && (!best || winner.km > best.km)) best = winner;
+      let kept = 0;
+      const last = half / 2 <= 0.00005;
+      for (const cell of cells) {
+        cell.keep = cell.bound >= best.km;
+        if (!cell.keep) continue;
+        kept++;
+        if (last) continue;
+        const {lat, lon, id} = cell;
         for (const a of [-half/2, half/2]) {
-          for (const b of [-half/2, half/2]) next.push({lat: lat + a, lon: lon + b});
+          for (const b of [-half/2, half/2]) next.push({lat: lat + a, lon: lon + b, parent: id});
         }
       }
+      tested += cells.length;
+      rounds.push({round: rounds.length + 1, cells, half, best, winner, upper, kept,
+        pruned: cells.length - kept, improved: best !== prev, tested});
       cells = next;
     }
-    return history;
+    return rounds;
+  }
+
+  function search() {
+    return trace().filter(row => row.improved).map(({best: {lat,lon,km}}) => ({lat,lon,km}));
   }
 
   // Clip entire ECEF subtrees before projecting any of their edges. Scaling the
@@ -269,5 +287,5 @@
 
   decode();
   build(1, 0, count);
-  window.OSGeo = {query, search, coastPath, samples, observations, islands, nemo, count};
+  window.OSGeo = {query, search, trace, coastPath, samples, observations, islands, nemo, count};
 })();

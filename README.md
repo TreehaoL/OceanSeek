@@ -1,6 +1,6 @@
 # OceanSeek · 寻海
 
-[玩一局](https://treehaol.github.io/OceanSeek/) · [放大珠江口](https://treehaol.github.io/OceanSeek/#pearl) · [海水调查](https://treehaol.github.io/OceanSeek/#samples) · [52 秒课堂演示](https://treehaol.github.io/OceanSeek/#demo)
+[玩一局](https://treehaol.github.io/OceanSeek/) · [算法寻海](https://treehaol.github.io/OceanSeek/#algorithm) · [塑料调查](https://treehaol.github.io/OceanSeek/#samples) · [全球海洋塑料存量](https://treehaol.github.io/OceanSeek/#plastic) · [52 秒课堂演示](https://treehaol.github.io/OceanSeek/#demo)
 
 图寻是看图猜地点。寻海把玩法倒过来：给你一颗地球，找一片离陆地最远的海。
 
@@ -8,19 +8,23 @@
 
 点击海面，按住光点可以拖动。确定落点后，从你选的地方往外画一个圆。圆碰到的第一块陆地决定了分数，哪怕那只是一座小岛。三次取最好成绩，最后看看你的圆和尼莫点的圆能差多少。
 
-点成绩可以回看每一次尝试。游玩进度在本页的三个模式之间保留。个人纪录保存在当前浏览器里。
+点成绩可以回看每一次尝试。切换模式时会保留这一局的成绩。个人纪录保存在当前浏览器里。
 
-## 从珠江口到尼莫点
+还可以[放大珠江口](https://treehaol.github.io/OceanSeek/#pearl)，看看广州、深圳和香港之间的海岸线。点击海面测距，点橙色标记看最近的岸。放大镜可以搜索地名或输入纬度、经度，例如 `22.2, 113.8`。图层菜单能切换地名、海岸线和经纬网，也能调亮地图。
 
-在[自由探索](https://treehaol.github.io/OceanSeek/#free)里打开珠江口，看看广州、深圳和香港之间的海岸线。点海面测距，点橙色标记看最近的岸。放大镜可以搜索地名或输入纬度、经度，例如 `22.2, 113.8`。图层菜单能切换地名、海岸线和经纬网，也能调亮地图。
+## 电脑怎样找到离岸最远的海？
 
-点“搜索最远的海”，浏览器从覆盖全球的粗网格开始计算，只把有希望打破纪录的格子继续细分。回放中的橙点来自搜索过程，青色点阵展示各个距离门槛下的海域分布。到达[尼莫点](https://treehaol.github.io/OceanSeek/#nemo)后，点三个岛名可以逐一放大。
+[算法寻海](https://treehaol.github.io/OceanSeek/#algorithm)把一次实际搜索整理成八步。先试全球 72 格的中心。某格里的任何一个点能达到的离岸距离，都有一个上限：中心点的离岸距离，加上从中心到格内各处所需路程的上界。连这个上限都赶不上当前纪录的格子，可以直接排除。把留下的每一格分为四格，继续算。
 
-## 两艘帆船带回来的海水
+可逐步查看被排除的格子和保留的格子，或自动播放。第七步可以拖动滑块看第 4 至 19 轮的细节。最后点岛名可以放大观察尼莫点周围最近的三处陆地。
 
-2018 年 3 月，环球帆船赛的两艘船从这片海经过。以尼莫点为圆心，在半径约 2,688 公里的圆里，有四份海水样本的平均采水位置。猜猜有几份检出了微塑料，再点编号查看原始记录。
+## 海水里的微塑料
 
-[全部 95 份记录](https://treehaol.github.io/OceanSeek/#log)按平均采水位置距尼莫点的距离排列。拖动滑块可以比较不同海域的浓度和过滤水量。地图右上角的资料页还讲了船员怎么取水，以及浙江台州的渔民怎样处理废旧渔网。
+[环球航线](https://treehaol.github.io/OceanSeek/#samples)使用 NOAA 两张平均位置表。95 条记录中有 89 条的浓度大于零。每个色块对应一份样本，点击色块可以看地球上的平均采水位置。原论文正文另有 96 份滤样、93 份检出的统计。
+
+[尼莫点周围](https://treehaol.github.io/OceanSeek/#near)半径约 2,688 公里的圆里有四份样本的平均位置。点开颗粒示意图，比较每立方米浓度、实际过滤水量和不确定度。切到颗粒大小，可以把碎片和自动铅笔芯放在同一比例下看。
+
+[全球有多少塑料？](https://treehaol.github.io/OceanSeek/#plastic)用 [UNEP 的全球海洋塑料存量估计](https://www.unep.org/en/what-we-do/ocean-seas-and-coasts/ecosystem-degradation-pollution/plastic-pollution-marine-litter)做单独的量级换算。按每辆车长 10 米、载重 10 吨，滑动估计值就能看到车队总长度相当于多少个[赤道周长](https://education.nationalgeographic.org/resource/equator/)。这里计算的是各种尺寸的塑料总量。
 
 ## 操作和离线运行
 

@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="你能在地球上找到离岸最远的海吗？三次机会，小岛也算陆地。">
   <title>OceanSeek 寻海 · 离陆地最远的海</title>
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./geo/solver.css">
+  <link rel="stylesheet" href="./survey.css">
   <link rel="preload" href="./globe/blue-marble.js" as="script">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
 </head>
@@ -20,8 +22,8 @@
       <a id="home" href="#explore" aria-label="回到寻海起点"><img src="./mark.svg" alt="">OceanSeek</a>
       <nav aria-label="玩法">
         <button data-goto="0" aria-pressed="true">反向图寻</button>
-        <button data-goto="1">自由探索</button>
-        <button data-goto="2">海水调查</button>
+        <button data-goto="1">算法寻海</button>
+        <button data-goto="2">塑料调查</button>
       </nav>
       <div class="tools">
         <button id="play"><svg viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg><span>课堂演示</span></button>
@@ -68,7 +70,8 @@
     <h3>船在比赛，谁来取水？</h3>
     <p>远航时，船员要用海水制淡水。2018 年 3 月，两艘参赛帆船给进水管接了个分支，让一部分海水经过滤网。船员换一次滤网平均用时不到一分钟。回到实验室，研究人员再辨认其中 0.1 至 0.5 毫米的塑料颗粒。</p>
     <h3>一张滤网，为什么只标一个点？</h3>
-    <p>船一边走一边取水。图上每个点是这份样本的平均采水位置。95 条公开记录里，有 4 条落在尼莫点周围约 2,688 公里的圆内。浓度旁的 ± 表示原研究报告的不确定度。</p>
+    <p>船一边走一边取水。图上每个点是这份样本的平均采水位置。两份公开位置表共 95 条记录，89 条的微塑料浓度大于零。尼莫点周围半径约 2,688 公里的圆里有 4 条。浓度旁的 ± 表示原研究报告的不确定度。</p>
+    <p>地图使用 NOAA 归档的两份平均位置表。论文正文另有全赛程 96 份滤样、93 份检出的统计。地图上的比例只描述这 95 条记录，海面上未采样的地方留白。</p>
     <h3>它们从哪儿来的？</h3>
     <p>河流会把陆地上的垃圾带进海，海里也有渔船遗失的网。塑料在日晒和磨损下逐渐破碎，有些碎片随海流漂向远处，也可能和食物一起被小鱼吞下。采样告诉我们在哪里找到了塑料。要追到它的源头，还得另找线索。</p>
     <h3>一张旧网还能去哪儿？</h3>
@@ -79,6 +82,7 @@
       <li><a href="https://geofaber.github.io/pointNemo/index.html">Lukatela · 尼莫点的计算方法</a></li>
       <li><a href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0243203">Tanhua 等，2020 · 环球帆船赛微塑料研究</a> / <a href="https://doi.org/10.1371/journal.pone.0243203.s001">附表 S1</a></li>
       <li><a href="https://marinedebris.noaa.gov/why-marine-debris-problem/ingestion">NOAA · 海洋生物如何摄入塑料</a></li>
+      <li><a href="https://www.unep.org/en/what-we-do/ocean-seas-and-coasts/ecosystem-degradation-pollution/plastic-pollution-marine-litter">联合国环境规划署 · 全球海洋塑料存量估计</a></li>
       <li><a href="https://www.unep.org/championsofearth/zh-hans/laureates/2023/lansexunhuan">联合国环境规划署 · 浙江蓝色循环</a></li>
       <li><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">地球纹理 · NASA Earth Observatory, Blue Marble</a></li>
       <li><a href="https://github.com/TreehaoL/OceanSeek">OceanSeek · 海岸线数据、精度说明与源代码</a></li>
@@ -86,11 +90,13 @@
   </dialog>
   <noscript>请使用启用 JavaScript 的浏览器打开寻海。</noscript>
   <script src="./geo/earth-data.js"></script>
-  <script src="./geo/geo.js?v=2"></script>
+  <script src="./geo/geo.js?v=3"></script>
   <script src="./geo/names.js"></script>
   <script src="./geo/detail.js"></script>
   <script src="./globe/earth.js?v=2"></script>
-  <script src="./map.js"></script>
-  <script src="./app.js?v=2.1"></script>
+  <script src="./map.js?v=3"></script>
+  <script src="./geo/solver.js"></script>
+  <script src="./survey.js"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
