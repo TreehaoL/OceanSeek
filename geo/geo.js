@@ -211,6 +211,53 @@
     return history;
   }
 
+  // Clip entire ECEF subtrees before projecting any of their edges. Scaling the
+  // polar axis removes flattening; each resulting point has length N/A in [1,1.004].
+  function coastPath(ctx, {lat, lon, cx, cy, r, w, h}) {
+    const sa = Math.sin(lat * RAD), ca = Math.cos(lat * RAD);
+    const sb = Math.sin(lon * RAD), cb = Math.cos(lon * RAD);
+    const polar = 1 / (1 - E2);
+    const left = (-cx-2) / r * A * 1.004, right = (w-cx+2) / r * A * 1.004;
+    const top = (cy+2) / r * A * 1.004, bottom = (cy-h-2) / r * A * 1.004;
+    let drawn = 0;
+    function render(node, start, end) {
+      const i = node * 6;
+      const x = (tree[i] + tree[i+3]) / 2, a = tree[i+3] - x;
+      const y = (tree[i+1] + tree[i+4]) / 2, b = tree[i+4] - y;
+      const z = (tree[i+2] + tree[i+5]) * polar / 2, c = tree[i+5] * polar - z;
+      const across = cb * y - sb * x, dx = Math.abs(sb)*a + Math.abs(cb)*b;
+      if (across < left-dx || across > right+dx) return;
+      const radial = cb * x + sb * y, dr = Math.abs(cb)*a + Math.abs(sb)*b;
+      if (ca * (radial + dr) + sa * z + Math.abs(sa) * c < 0) return;
+      const north = ca * z - sa * radial, dy = ca*c + Math.abs(sa)*dr;
+      if (north < bottom-dy || north > top+dy) return;
+      if (end - start > leaf) {
+        const mid = (start + end) >> 1;
+        render(2 * node, start, mid);
+        render(2 * node + 1, mid, end);
+        return;
+      }
+      for (let j = start * 6; j < end * 6; j += 6) {
+        const x1 = xyz[j], y1 = xyz[j+1], z1 = xyz[j+2]*polar;
+        const x2 = xyz[j+3], y2 = xyz[j+4], z2 = xyz[j+5]*polar;
+        const v1 = cb*x1 + sb*y1, v2 = cb*x2 + sb*y2;
+        if (ca*v1 + sa*z1 < 0 || ca*v2 + sa*z2 < 0) continue;
+        const k1 = r / Math.sqrt(x1*x1 + y1*y1 + z1*z1);
+        const k2 = r / Math.sqrt(x2*x2 + y2*y2 + z2*z2);
+        const ax = cx + k1*(cb*y1 - sb*x1), ay = cy - k1*(ca*z1 - sa*v1);
+        const bx = cx + k2*(cb*y2 - sb*x2), by = cy - k2*(ca*z2 - sa*v2);
+        if (Math.max(ax,bx) < -2 || Math.min(ax,bx) > w+2 ||
+            Math.max(ay,by) < -2 || Math.min(ay,by) > h+2) continue;
+        ctx.moveTo(ax,ay);
+        ctx.lineTo(bx,by);
+        drawn++;
+      }
+    }
+    ctx.beginPath();
+    render(1, 0, count);
+    return drawn;
+  }
+
   // Apply the spherical classroom circle to every filter mean, before considering concentration.
   const observations = window.OSFilters.map(([lat, lon, conc, error, yacht, liters, date]) => {
     const ship = yacht === 1 ? 'Turn the Tide on Plastic' : 'AkzoNobel';
@@ -222,5 +269,5 @@
 
   decode();
   build(1, 0, count);
-  window.OSGeo = {query, search, samples, observations, islands, nemo, count};
+  window.OSGeo = {query, search, coastPath, samples, observations, islands, nemo, count};
 })();

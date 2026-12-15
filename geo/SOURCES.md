@@ -1,6 +1,6 @@
 # OceanSeek 地理计算与航海采样数据
 
-网页依次载入 `geo/earth-data.js` 和 `geo/geo.js` 即可离线使用。距离单位为千米，坐标为十进制度，北纬、东经取正值。
+网页依次载入 `geo/earth-data.js`、`geo/geo.js`、`geo/names.js`、`geo/detail.js` 即可离线使用。距离单位为千米，坐标为十进制度，北纬、东经取正值。
 
 ## 海岸数据与搜索
 
@@ -10,6 +10,14 @@
 
 - `OSGeo.query(lat, lon)` 沿经线向北计数海岸交点，按奇偶性判定海陆。空间索引在三维地心坐标内筛选海岸线段，以线段投影估算近岸坐标，按 WGS84 椭球上的 Vincenty 反解比较候选距离。返回 `land`、`km` 与最近岸的 `lat`、`lon`。陆地点也有离岸距离，计分只取海上点。
 - `OSGeo.search()` 从 72 个 30°×30° 网格的中心开始。以“中心到陆地的距离 + 单元内移动距离上界”估计每个网格可达到的最大成绩。将仍可能超过当前最佳值的格子四等分，继续计算。搜索记录只存每次改善的海上坐标和分数。搜索本身只读取海岸几何数据。参考坐标用于结果对照和采样筛选。
+
+## 放大后的轮廓与中文地名
+
+海岸绘制与测距共用同一批线段和三维空间索引。缩放到 3 倍显示轮廓，6 倍增加深色描边，10 倍起增强线宽。程序依据正射投影视窗和地平线剔除不可见的线段，按缩放级别显示地名，避开界面和已绘制的文字。
+
+基础地名取自 Natural Earth 的 [Physical Labels](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-physical-labels/) 和 [Populated Places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/) 中文字段。其中岛屿、群岛和海域的区域名称采用图内代表点，城市按到海岸的距离筛选。部分大洋、太平洋岛屿、南海及广东沿海城市的显示中心由制图时手动指定，取概略经纬度。珠江口、广东岛屿、南海诸岛等地名参考[广东省国土空间规划](https://www.gd.gov.cn/attachment/0/540/540798/4335265.pdf)、[广东省海洋生态环境保护“十四五”规划](https://gdee.gd.gov.cn/attachment/0/505/505225/3924737.pdf)、[中国地名委员会标准地名](https://www.fmprc.gov.cn/web/wjb_673085/zzjg_673183/bjhysws_674671/bhflfg/dtdmxgfl/202303/P020230313585088793886.pdf)、[南海航行状况研究报告](https://www.shmtu.edu.cn/sites/default/files/hppic/files/2017/nan_hai_hang_xing_zhuang_kuang_yan_jiu_bao_gao_20170825pu_jiang_chu_ban_gao_27.pdf)及[钓鱼岛等岛屿地名与位置](https://www.diaoyudao.org.cn/node_7217571.htm)。
+
+地名层独立于测距几何数据。Natural Earth 可能漏绘小岛，例如东沙岛附近，程序可能高估到最近海岸的距离。`OSDetail.nearest(lat, lon)` 只查 350 千米内的已收录城市、岛屿或海角标注中心，返回该参考地名与输入点间的大圆距离；超出范围返回 `null`。海域名称、群岛整体的标注点和城市地名均不参与离岸计分。
 
 ## 航行中的海水样本
 
@@ -23,4 +31,6 @@
 
 在项目根目录运行 `node geo/build/check.cjs` 检查海陆判定、跨日期变更线、搜索结果和采样筛选。测试环境为 Node.js 24。
 
-重新生成数据需 Python 3、NumPy、Shapely 2.1。运行 `python geo/build/pack.py`，工具从发布机构下载缺少的源数据，生成 `geo/earth-data.js`。源文件放在 `geo/build/`；网页运行仅使用两个 JS 文件。
+双击 `geo/build/check-detail.html` 可单独查看珠江口、南海、夏威夷、跨日期变更线等地的海岸和标注。点击海面，橙色圆环标识最近岸，底部显示海岸线像素是否与查询坐标对齐。
+
+重新生成数据需 Python 3、NumPy、Shapely 2.1 和 Node.js。运行 `python geo/build/pack.py`、`python geo/build/names.py`，工具从发布机构下载缺少的源数据，分别生成 `geo/earth-data.js`、`geo/names.js`。中文简化使用 Windows 内置语言映射，其他系统需安装 OpenCC。源文件放在 `geo/build/`；网页运行只用四个 JS 文件。

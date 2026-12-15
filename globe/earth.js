@@ -1,9 +1,14 @@
 // NASA Earth Observatory, Blue Marble: Next Generation, August 2004.
 // https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
+// Source: world.topo.bathy.200408.3x21600x21600.{A1..D2}.jpg.
+// 0..799: JPEG 1/2 decode, 40 x 20 tiles at WebP Q73. 800..871: 1/8, 12 x 6 at Q83.
 (() => {
   "use strict";
   const url = new URL("blue-marble.js", document.currentScript.src);
   const rad = Math.PI / 180;
+  const tau = Math.PI * 2;
+  const pageSize = 1080, midSize = 900, tileCount = 872;
+  const slots = (navigator.deviceMemory || 8) <= 4 ? 10 : 16;
   let atlas;
 
   // A local data URI keeps both WebGL and getImageData usable under file://.
@@ -26,6 +31,109 @@
     return atlas;
   }
 
+  function gridStep(r) {
+    return r<980 ? 15 : r<2600 ? 5 : r<6100 ? 2 : r<12600 ? 1 : r<25000 ? 0.5 : 0.25;
+  }
+
+  // The two detail levels use a common page table. Coordinates are row-major,
+  // west to east and north to south; longitude wraps at the date line.
+  function page(u,v,cols) {
+    return (cols===40 ? 0 : 800) + Math.floor(u*cols) + Math.floor(v*cols/2)*cols;
+  }
+
+  function visibleTiles(lat,lon,r,x,y,w,h) {
+    if (r < Math.max(690,h*0.61)) return [];
+    const s = Math.sin(lat), c = Math.cos(lat);
+    const scores = new Map(), mid = new Map();
+    const high = r > Math.max(2120,Math.max(w,h)*1.27);
+    function mark(map,id,value) {
+      if (!map.has(id) || value < map.get(id)) map.set(id,value);
+    }
+    function sample(xx,yy) {
+      const X = (xx-x)/r, Y = (y-yy)/r;
+      const a = 1 - X*X - Y*Y;
+      if (a<=0) return;
+      const z = Math.sqrt(a);
+      const u = (2.5 + (lon+Math.atan2(X,z*c-Y*s))/tau)%1;
+      const v = Math.max(0,Math.min(0.99999999,0.5-Math.asin(Y*c+z*s)/Math.PI));
+      const score = X*X+Y*Y;
+      mark(mid,page(u,v,12),score);
+      if (high) mark(scores,page(u,v,40),score);
+    }
+    sample(x,y);
+    for (let i=0; i<=32; ++i) {
+      for (let j=0; j<=24; ++j) sample(i*w/32,j*h/24);
+    }
+    const order = map => Array.from(map.keys()).sort((a,b)=>map.get(a)-map.get(b));
+    if (!high) return order(mid).slice(0,slots);
+    if (scores.size <= slots) return order(scores);
+    const base = order(mid).slice(0,Math.floor(slots/2));
+    return [...base,...order(scores).slice(0,slots-base.length)];
+  }
+
+  // Script-wrapped WebP avoids cross-origin restrictions when opened from disk.
+  const pending = new Map();
+  function loadTile(id) {
+    if (pending.has(id)) return pending.get(id).promise;
+    const s = document.createElement("script");
+    let resolve;
+    const promise = new Promise(done=>{resolve=done});
+    const finish = img => {
+      s.remove();
+      pending.delete(id);
+      resolve(img);
+    };
+    pending.set(id,{promise,finish});
+    s.onerror = () => finish(null);
+    s.src = new URL("tiles/"+id+".js",url).href;
+    document.head.append(s);
+    return promise;
+  }
+
+  class TileCache {
+    constructor(refresh) {
+      this.refresh = refresh;
+      this.ids = [];
+      this.busy = new Set();
+      this.errors = new Map();
+      this.wanted = [];
+    }
+
+    schedule(...args) {
+      clearTimeout(this.timer);
+      this.wanted = [];
+      this.timer = setTimeout(()=>{
+        this.wanted = visibleTiles(...args);
+        this.fill();
+      },100);
+    }
+
+    fill() {
+      for (const id of this.wanted) {
+        if (this.busy.size >= 4) break;
+        if (this.ids.includes(id) || this.busy.has(id) || this.errors.get(id)>Date.now()) continue;
+        this.busy.add(id);
+        loadTile(id).then(img=>{
+          this.busy.delete(id);
+          if (!img) this.errors.set(id,Date.now()+30000);
+          if (img && this.wanted.includes(id)) {
+            const index = this.ids.length < slots ? this.ids.length :
+              this.ids.findIndex(old=>!this.wanted.includes(old));
+            if (index>=0) {
+              this.upload(index,id,img,this.ids[index]);
+              this.ids[index] = id;
+              if (!this.raf) this.raf = requestAnimationFrame(()=>{
+                this.raf = 0;
+                this.refresh();
+              });
+            }
+          }
+          this.fill();
+        });
+      }
+    }
+  }
+
   const vertex = `#version 300 es
     void main() {
       vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
@@ -38,10 +146,40 @@
     uniform vec2 scale;
     uniform vec3 camera;  // sin(lat), cos(lat), lon
     uniform sampler2D surface;
+    uniform highp sampler2DArray atlas;
+    uniform highp usampler2D pages;
+    uniform float brightness;
+    uniform float spacing;
     uniform float radius;
     uniform float density;
     out vec4 color;
     const float PI = 3.141592653589793;
+
+    vec3 detail(vec2 loc,vec2 dx,vec2 dy,vec3 fallback) {
+      vec2 cells = vec2(40.,20.);
+      vec2 q = loc*cells;
+      int id = int(q.x)+40*int(q.y);
+      int layer = int(texelFetch(pages,ivec2(id,0),0).r)-1;
+      float side = 1080.;
+      if (layer < 0) {
+        cells = vec2(12.,6.);
+        side = 900.;
+        q = loc*cells;
+        id = 800 + int(q.x)+12*int(q.y);
+        layer = int(texelFetch(pages,ivec2(id,0),0).r)-1;
+      }
+      if (layer < 0) return fallback;
+      vec2 pos = clamp(fract(q)*side,vec2(0.5),vec2(side-0.5))/1080.;
+      vec3 samplePos = vec3(pos,float(layer));
+      float footprint = max(length(dx*cells),length(dy*cells))*side;
+      if (footprint < 1.45) return texture(atlas,samplePos).rgb;
+      vec2 off = min(vec2(1.5),0.23*(abs(dx)+abs(dy))*cells*side)/1080.;
+      off = min(off,max(vec2(0.),vec2((side-0.5)/1080.)-pos));
+      return 0.25*(texture(atlas,samplePos+vec3(off,0.)).rgb
+                 + texture(atlas,samplePos-vec3(off,0.)).rgb
+                 + texture(atlas,samplePos+vec3(off.x,-off.y,0.)).rgb
+                 + texture(atlas,samplePos-vec3(off.x,-off.y,0.)).rgb);
+    }
 
     void main() {
       vec2 p = (gl_FragCoord.xy - origin) / scale;
@@ -70,6 +208,10 @@
       dx.x -= round(dx.x);
       dy.x -= round(dy.x);
       vec3 raw = textureGrad(surface,uv,0.78*dx,0.78*dy).rgb;
+      if (radius > 665.) {
+        vec2 loc = vec2(fract(uv.x),clamp(uv.y,0.,0.9999998));
+        raw = mix(raw,detail(loc,dx,dy,raw),smoothstep(665.,900.,radius));
+      }
 
       // Lift low-contrast seafloor relief without bleaching the ice caps.
       float water = smoothstep(0.01,0.065,raw.b - raw.r);
@@ -87,11 +229,12 @@
       base += vec3(0.13,0.24,0.31)*water*(0.27*pow(spec,15.)+0.49*pow(spec,75.));
 
       // Grid distances in CSS pixels, with longitude seams unwrapped.
-      vec2 grid = vec2(24.,12.);
+      vec2 grid = vec2(360.,180.)/max(spacing,0.25);
       vec2 width = (abs(dx)+abs(dy))*grid*density;
       vec2 gap = abs(fract(uv*grid + 0.5)-0.5) / max(width,vec2(0.000001));
       float line = 1.0 - smoothstep(0.,0.91,min(gap.x,gap.y));
-      base = mix(base,vec3(0.68,0.93,1.),line * 0.155 * smoothstep(0.1,0.52,z));
+      if (spacing > 0.) base = mix(base,vec3(0.68,0.93,1.),line * 0.155 * smoothstep(0.1,0.52,z));
+      base *= brightness;
 
       float haze = pow(1.-z,2.8);
       base = mix(base,vec3(0.10,0.53,1.0),haze*(0.48+0.43*sun));
@@ -99,7 +242,7 @@
       color = mix(atmosphere,vec4(base,1.),coverage);
     }`;
 
-  function graphics(gl, image) {
+  function graphics(gl, image, tiles, options) {
     const program = gl.createProgram();
     function attach(type, src) {
       const shader = gl.createShader(type);
@@ -121,6 +264,8 @@
     const param = name => gl.getUniformLocation(program, name);
     const origin = param("origin"), scale = param("scale"), camera = param("camera");
     const radius = param("radius"), density = param("density");
+    const spacing = param("spacing"), exposure = param("brightness");
+    gl.activeTexture(gl.TEXTURE0);
     const target = gl.TEXTURE_2D;
     gl.bindTexture(target, gl.createTexture());
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -131,6 +276,32 @@
     if (image.width > max) image = scaled(image, max);
     gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
     gl.generateMipmap(target);
+    const tex = gl.TEXTURE_2D_ARRAY, table = new Uint8Array(tileCount);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.uniform1i(param("atlas"),1);
+    gl.bindTexture(tex,gl.createTexture());
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texImage3D(tex,0,gl.RGBA8,1,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.uniform1i(param("pages"),2);
+    gl.bindTexture(target,gl.createTexture());
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.texImage2D(target,0,gl.R8UI,tileCount,1,0,gl.RED_INTEGER,gl.UNSIGNED_BYTE,table);
+    tiles.upload = (index,id,img,old)=>{
+      gl.activeTexture(gl.TEXTURE1);
+      if (!tiles.ids.length) {
+        gl.texImage3D(tex,0,gl.RGBA8,pageSize,pageSize,slots,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      }
+      gl.texSubImage3D(tex,0,0,0,index,img.width,img.height,1,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      if (old!==undefined) table[old]=0;
+      table[id]=index+1;
+      gl.activeTexture(gl.TEXTURE2);
+      gl.texSubImage2D(target,0,0,0,tileCount,1,gl.RED_INTEGER,gl.UNSIGNED_BYTE,table);
+    };
     return (lat,lon,r,x,y,sx,sy) => {
       const {width, height} = gl.canvas;
       gl.viewport(0,0,width,height);
@@ -144,6 +315,8 @@
       gl.uniform3f(camera,Math.sin(lat),Math.cos(lat),lon);
       gl.uniform1f(radius,r);
       gl.uniform1f(density,sx);
+      gl.uniform1f(spacing,options.grid ? gridStep(r) : 0);
+      gl.uniform1f(exposure,options.brightness);
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.disable(gl.SCISSOR_TEST);
     };
@@ -173,23 +346,46 @@
       else g.moveTo(u,v);
       visible = true;
     }
-    for (let i=-180; i<180; i+=15) {
+    const step = gridStep(r), inset = Math.min(step,2);
+    const lonRadius = Math.min(180,Math.ceil(1.6*g.canvas.width/(rad*r*Math.max(0.02,c))));
+    const latRadius = Math.min(90,Math.ceil(1.6*g.canvas.height/(rad*r)));
+    const phi0 = Math.atan2(s,c)/rad;
+    const lo = Math.max(-90,Math.floor(phi0-latRadius));
+    const hi = Math.min(90,Math.ceil(phi0+latRadius));
+    const west = Math.floor((lon/rad-lonRadius)/step)*step;
+    const east = Math.ceil((lon/rad+lonRadius)/step)*step;
+    for (let i=west; i<east; i+=step) {
       visible = false;
-      for (let j=-90; j<=90; j+=2) point(j*rad,i*rad);
-      if (Math.abs(i)>=90) continue;
+      for (let j=lo; j<=hi; j+=inset) point(j*rad,i*rad);
+    }
+    for (let i=Math.ceil(lo/step)*step; i<hi; i+=step) {
       visible = false;
-      for (let j=-180; j<=180; j+=2) point(i*rad,j*rad);
+      for (let j=west; j<=east; j+=inset) point(i*rad,j*rad);
     }
     g.strokeStyle = "rgba(171,232,255,0.15)";
     g.lineWidth = 0.8;
     g.stroke();
   }
 
+  function interpolate(data,offset,stride,x,y) {
+    const top = data[offset]*(1-x)+data[offset+4]*x;
+    const bottom = data[offset+stride]*(1-x)+data[offset+stride+4]*x;
+    return top*(1-y)+bottom*y;
+  }
+
   // Software path for classrooms with disabled hardware acceleration.
-  function software(canvas,image) {
+  function software(canvas,image,tiles,options) {
     const g = canvas.getContext("2d"), w = 3072, h = w/2;
     const pixels = scaled(image,w).getContext("2d").getImageData(0,0,w,h).data;
     const tile = document.createElement("canvas"), pen = tile.getContext("2d");
+    const detail = new Array(tileCount);
+    const buf = document.createElement("canvas"), ctx = buf.getContext("2d",{willReadFrequently:true});
+    tiles.upload = (index,id,img,old)=>{
+      if (old!==undefined) detail[old]=null;
+      buf.width = buf.height = img.width;
+      ctx.drawImage(img,0,0);
+      detail[id] = ctx.getImageData(0,0,img.width,img.height).data;
+    };
     let cache, pending, last = -Infinity;
     function render(lat,lon,r,x,y,sx,sy,fine = false) {
       const now = performance.now();
@@ -223,15 +419,34 @@
             continue;
           }
           const z = Math.sqrt(q);
-          const col = ((1.5 + (lon + Math.atan2(u,z*c-v*s))/(2*Math.PI))*w|0)%w;
-          const row = Math.min(h-1,(0.5-Math.asin(v*c+z*s)/Math.PI)*h|0);
-          const a = 4*(row*w+col);
-          const water = pixels[a+2] > pixels[a]+8 && pixels[a]<140;
-          const light = 0.59+0.49*z-0.29*u+0.31*v;
+          const U = (2.5 + (lon + Math.atan2(u,z*c-v*s))/tau)%1;
+          const V = Math.min(0.99999999,Math.max(0,0.5-Math.asin(v*c+z*s)/Math.PI));
+          let a = 4*((V*h|0)*w+(U*w|0)), data = pixels;
+          let tx=0, ty=0, stride=0;
+          if (r>665) {
+            const high = detail[page(U,V,40)];
+            const tileData = high || detail[page(U,V,12)];
+            if (tileData) {
+              const span = high ? 40 : 12;
+              const size = high ? pageSize : midSize;
+              tx = Math.min(size-1.00001,Math.max(0,U*span%1*size-0.5));
+              ty = Math.min(size-1.00001,Math.max(0,V*span/2%1*size-0.5));
+              a = 4*((ty|0)*size+(tx|0));
+              tx -= tx|0;
+              ty -= ty|0;
+              stride = 4*size;
+              data = tileData;
+            }
+          }
+          const red   = stride ? interpolate(data,a,  stride,tx,ty) : data[a];
+          const green = stride ? interpolate(data,a+1,stride,tx,ty) : data[a+1];
+          const blue  = stride ? interpolate(data,a+2,stride,tx,ty) : data[a+2];
+          const water = blue > red+8 && red<140;
+          const light = (0.59+0.49*z-0.29*u+0.31*v)*options.brightness;
           const fog = (1-z)**3;
-          rows[b] = (pixels[a]+(water?3:24))*light + fog*55;
-          rows[b+1] = (pixels[a+1]*1.17+(water?21+pixels[a+2]*0.33:26))*light+fog*130;
-          rows[b+2] = (pixels[a+2]*1.06+(water?52:31))*light + fog*198;
+          rows[b] = (red+(water?3:24))*light + fog*55;
+          rows[b+1] = (green*1.17+(water?21+blue*0.33:26))*light+fog*130;
+          rows[b+2] = (blue*1.06+(water?52:31))*light + fog*198;
           rows[b+3] = 255;
         }
       }
@@ -244,20 +459,32 @@
       g.fillStyle = halo;
       g.fillRect(x-r*1.2,y-r*1.2,r*2.4,r*2.4);
       g.drawImage(tile,left,top,width,height);
-      drawGrid(g,s,c,lon,r,x,y);
+      if (options.grid) drawGrid(g,s,c,lon,r,x,y);
     }
     return render;
   }
 
   class OceanGlobe {
+    static tile(id,b64) {
+      const item = pending.get(id);
+      if (!item) return;
+      const img = new Image();
+      img.onload = () => item.finish(img);
+      img.onerror = () => item.finish(null);
+      img.src = "data:image/webp;base64,"+b64;
+    }
+
     constructor(canvas) {
       this.canvas = canvas;
       this.onready = null;
+      this.options = {grid:true,brightness:1};
       const gl = canvas.getContext("webgl2",{
         alpha:true, antialias:false, depth:false, preserveDrawingBuffer:true
       });
       const init = image => {
-        this.render = gl ? graphics(gl,image) : software(canvas,image);
+        this.tiles = new TileCache(()=>this.refresh());
+        this.render = gl ? graphics(gl,image,this.tiles,this.options) :
+                           software(canvas,image,this.tiles,this.options);
         this.frame = null;
         if (this.view) this.draw(...this.view);
         if (this.onready) this.onready();
@@ -265,9 +492,21 @@
       loadAtlas().then(init);
       canvas.addEventListener("webglcontextlost", e => {
         e.preventDefault();
+        clearTimeout(this.tiles?.timer);
+        if (this.tiles) this.tiles.wanted=[];
         this.render = null;
       });
       canvas.addEventListener("webglcontextrestored", () => loadAtlas().then(init));
+    }
+
+    setOptions({grid,brightness}={}) {
+      if (typeof grid==="boolean") this.options.grid=grid;
+      if (Number.isFinite(brightness)) this.options.brightness=Math.max(0.2,Math.min(2,brightness));
+      this.refresh();
+    }
+
+    refresh() {
+      if (this.render && this.args) this.render(...this.args);
     }
 
     draw(lat, lon, radius, cx, cy) {
@@ -284,7 +523,10 @@
       this.frame = frame;
       if (el.width !== ww) el.width = ww;
       if (el.height !== hh) el.height = hh;
-      this.render(lat*rad,(lon%360)*rad,radius,cx,cy,ww/w,hh/h);
+      const phi = lat*rad, lambda = (lon%360)*rad;
+      this.args = [phi,lambda,radius,cx,cy,ww/w,hh/h];
+      this.refresh();
+      this.tiles.schedule(phi,lambda,radius,cx,cy,w,h);
     }
   }
 
