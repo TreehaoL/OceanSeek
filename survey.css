@@ -29,6 +29,11 @@
  .at .at-key {font-size:.89em}
 }
 #panel .sv h1 {font-size:min(3.85vw,7.2vh);line-height:1.25;margin:.47em 0 .44em}
+#panel .sv-story h1 {font-size:min(3.49vw,6.4vh);margin-bottom:.62em;white-space:nowrap}
+#panel .sv-story h1 br {display:inline}
+#panel .sv-detail h1 {font-size:min(3.03vw,5.6vh)}
+.pin.distance-tag {font:500 clamp(14px,1.2vw,22px) var(--mono);color:#ffe4b9;background:#07182ac7}
+.pin.sample-station {color:#ffce93}
 #panel .sv p {max-width:none;letter-spacing:.01em;text-wrap:balance}
 #panel .sv-world p br {display:inline}
 .sv p strong {font-weight:600;color:#ffcf94;white-space:nowrap}
@@ -123,6 +128,9 @@
  .sv-nav,.sv-actions {margin-top:.9em}
 }
 @media(max-width:800px){
+ #panel .sv-story h1 {font-size:clamp(22px,min(7.3vw,3.9vh),34px);margin:.26em 0}
+ #panel .sv-detail h1 {font-size:clamp(21px,6.35vw,32px)}
+ .pin.distance-tag {font-size:12px;padding:3px}
  .sv {font-size:14px}
  #panel .sv h1 {font-size:clamp(25px,7.2vw,32px);margin:.34em 0 .38em}
  .sv-nav {margin:.6em 0 .22em}

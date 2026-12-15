@@ -65,7 +65,7 @@
   function answer(){
     return heading("南太平洋 · 海洋难抵极","尼莫点","从这里出发，往北有两座小岛，往南有一座。到三座岛的距离几乎一样。")+
       stat("到最近的陆地约",format(nemo.km),"km","48°52.6′S　123°23.6′W",replay?"":"点岛名可以放大看。")+
-      (replay?"":act("survey","查看微塑料分布",btn("solve","重算一遍")));
+      (replay?"":act("survey","查看圆内的水样",btn("solve","重算一遍")));
   }
   function panelContent(){
     if(replay){
@@ -242,14 +242,14 @@
     views[scene]=detail?null:{...M.view};
     detail=null;expand=null;scene=n;
     solution=n===1&&variant==="answer";
-    if(n===2)ocean.reset(variant==="near"?"nemo":variant||"global");
+    if(n===2)ocean.reset(variant==="near"?"nemo":variant||"story");
     if(solving())S.reset();
     render();
     if(!solving())M.fly(n===0&&views[0]?views[0]:target(),instant?0:760);
     address();
   }
   function address(){
-    const hash=replay?"demo":scene===1&&solution?"nemo":hashes[scene];
+    const hash=replay?"demo":scene===1&&solution?"nemo":scene===2?ocean.route:hashes[scene];
     try{history.replaceState(null,"","#"+hash)}catch{}
   }
   const actions={
@@ -323,7 +323,7 @@
     if(!replay)return;
     cancelAnimationFrame(frame);M.cancel();
     Object.assign(M.view,replay.restore);
-    if(scene===2&&replay.touchedSurvey)ocean.reset("global");
+    if(scene===2&&replay.touchedSurvey)ocean.reset("story");
     replay=null;
     $("time").style.width="0";
     render();address();
@@ -358,12 +358,11 @@
           state.phase="answer";render();M.fly(close(),850);
         }
       }else{
-        const i=t<40?Math.floor((t-34)/2)-4:t<44?-1:Math.min(3,Math.floor((t-44)/2));
+        const i=t<42?-2:t<48?Math.floor((t-42)/1.5):-1;
         if(state.phase!=="water"||state.i!==i){
           state.phase="water";state.touchedSurvey=true;state.i=i;
-          if(i< -1)ocean.reset("global",3+2*(i+4));
-          else ocean.reset(i<0?"circle":"nemo",Math.max(0,i));
-          render();M.fly(ocean.target(),i===-4||i===-1?950:0);
+          ocean.reset(i===-2?"story":i<0?"circle":"nemo",Math.max(0,i));
+          render();M.fly(ocean.target(),i===-2?780:0);
         }
       }
       frame=requestAnimationFrame(tick);
@@ -379,7 +378,8 @@
     const key=location.hash.slice(1);
     if(key==="demo"){play();return}
     if(key==="pearl"){free=null;change(3,true);M.fly(pearl,0)}
-    else if(key==="plastic"){change(2,true);ocean.showScale()}
+    else if(key==="plastic"){change(2,true,"global");ocean.showScale()}
+    else if(key==="distribution")change(2,true,"global");
     else if(["log","circle","stations"].includes(key))change(2,true,key);
     else if(key==="near")change(2,true,"near");
     else if(key==="free")change(1,true);

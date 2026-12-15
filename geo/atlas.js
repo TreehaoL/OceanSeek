@@ -8,10 +8,10 @@
     return data;
   });
   const missing=65535;
-  const width=1440,height=720;
-  const palette=["#263f78","#226caa","#23b7bc","#b1dfb6","#ffcc75","#eb7644","#b7353e"];
+  const width=2160,height=1080;
+  const palette=["#224475","#1a5e92","#1381af","#169fae","#47c3b0","#a2d9ad","#f4d28b","#ffac62","#f67442","#d53e36"];
   const colors=palette.map(hex=>hex.match(/\w\w/g).map(x=>parseInt(x,16)));
-  const levels=[0,.21,.42,.59,.75,.9,1];
+  const levels=[0,.13,.25,.37,.47,.57,.68,.77,.88,1];
   const gradient=palette.map((c,i)=>c+" "+100*levels[i]+"%").join(",");
   const fields=new Map();
   let sea;
@@ -22,33 +22,108 @@
     const v=months[m-1][cell(p)];
     return v===missing?null:v/1000;
   }
-  // Log colour scale, clamped below .001 and above 10. Interpolate for display
-  // only, inside cells with estimates. The probe always returns the published cell.
+  // Positive cubic B-spline weights smooth the display without ringing. Apply
+  // the same weights to the valid-data mask to normalize near missing cells.
+  function kernel(scale) {
+    const weights=new Float32Array(scale*4);
+    for(let i=0;i<scale;i++){
+      const t=(i+.5)/scale, u=1-t;
+      weights.set([u*u*u/6,(4-6*t*t+3*t*t*t)/6,(4-6*u*u+3*u*u*u)/6,t*t*t/6],i*4);
+    }
+    return weights;
+  }
+  const dx=width/72,dy=height/90,kx=kernel(dx),ky=kernel(dy);
+  const ramp=new Uint8Array(1024*3);
+  for(let i=0,k=0;i<1024;i++){
+    const t=i/1023;
+    while(t>levels[k+1])k++;
+    const f=(t-levels[k])/(levels[k+1]-levels[k]);
+    for(let c=0;c<3;c++)ramp[3*i+c]=Math.round(colors[k][c]*(1-f)+colors[k+1][c]*f);
+  }
+  // Distance to the nearest unsupported cell, in half-degree steps. The
+  // overlap at the date line keeps the opacity field periodic in longitude.
+  const pad=28,stride=720+2*pad;
+  function coverage(data){
+    const d=new Float32Array(stride*360);
+    for(let y=1;y<359;y++){
+      const row=(y>>2)*72;
+      for(let x=1;x<stride-1;x++){
+        if(data[row+(((x+720-pad)%720)/10|0)]===missing)continue;
+        const i=y*stride+x;
+        d[i]=Math.min(13,d[i-1]+1,d[i-stride]+1,d[i-stride-1]+1.414,d[i-stride+1]+1.414);
+      }
+    }
+    for(let i=d.length-stride-2;i>stride;i--){
+      if(d[i])d[i]=Math.min(d[i],d[i+1]+1,d[i+stride]+1,d[i+stride-1]+1.414,d[i+stride+1]+1.414);
+    }
+    // Smooth the inward distance instead of blurring the final map: this rounds
+    // rectangular corners while retaining the exact extent of the observations.
+    const tmp=new Float32Array(d.length), soft=d.slice();
+    for(let pass=0;pass<3;pass++){
+      for(let y=0;y<360;y++){
+        let sum=0;
+        for(let x=y*stride;x<(y+1)*stride;x++){
+          sum+=soft[x];
+          if(x>=y*stride+9)sum-=soft[x-9];
+          if(x>=y*stride+8)tmp[x-4]=sum/9;
+        }
+      }
+      for(let x=0;x<stride;x++){
+        let sum=0;
+        for(let i=x;i<d.length;i+=stride){
+          sum+=tmp[i];
+          if(i>=9*stride)sum-=tmp[i-9*stride];
+          if(i>=8*stride)soft[i-4*stride]=sum/9;
+        }
+      }
+    }
+    for(let i=0;i<d.length;i++){
+      const edge=.27*d[i]+.73*soft[i];
+      const broad=.89*smooth((d[i]-.5)/2.5)*(.87*smooth((edge-1.8)/10.5)+.13*smooth((edge-.3)/5));
+      // Keep narrow strips and isolated valid cells visible after feathering.
+      const narrow=.16*smooth((d[i]-.8)/2)*smooth((2.5-soft[i])/2.3);
+      d[i]=Math.sqrt(broad*broad+narrow*narrow);
+    }
+    return d;
+  }
+  const smooth=t=>t>=1?1:t<=0?0:t*t*(3-2*t);
+  // The probe always returns the published value; the display never fills gaps.
   function field(month) {
     if(fields.has(month))return fields.get(month);
     sea??=seaMask(width,height);
     const data=months[month-1], rgba=new Uint8Array(width*height*4);
-    const shade=Float32Array.from(data,v=>v===missing?-1:Math.min(1,Math.log10(Math.max(1,v))/4));
+    const shade=Float32Array.from(data,v=>v===missing?-1:Math.log10(Math.max(1,v))/4);
+    const dist=coverage(data);
+    const sum=new Float32Array(width*90),weight=new Float32Array(width*90);
+    for(let row=0;row<90;row++)for(let x=0;x<width;x++){
+      const i=row*width+x, left=Math.floor((x-dx/2)/dx)-1;
+      const a=((x+dx/2)%dx)*4;
+      for(let j=0;j<4;j++){
+        const v=shade[row*72+(left+j+72)%72];
+        if(v<0)continue;
+        sum[i]+=kx[a+j]*v;
+        weight[i]+=kx[a+j];
+      }
+    }
     for(let y=0;y<height;y++){
-      const v=(y+.5)/8, north=Math.floor(v-.5), fy=v-.5-north;
-      const block=Math.floor(v)*72;
-      if(north<0||north>=89)continue;
+      const block=Math.floor(y/dy)*72, north=Math.floor((y-dy/2)/dy)-1;
+      const b=((y+dy/2)%dy)*4;
+      const fy=(y+.5)/3-.5,top=Math.floor(fy),ty=fy-top;
       for(let x=0;x<width;x++){
         const i=y*width+x;
-        if(!sea[i])continue;
-        const u=(x+.5)/20;
-        if(data[block+Math.floor(u)]===missing)continue;
-        const west=Math.floor(u-.5), fx=u-.5-west;
-        const a=north*72+(west+72)%72, b=north*72+(west+1)%72;
-        const wa=shade[a]<0?0:(1-fx)*(1-fy), wb=shade[b]<0?0:fx*(1-fy);
-        const wc=shade[a+72]<0?0:(1-fx)*fy, wd=shade[b+72]<0?0:fx*fy;
-        const weight=wa+wb+wc+wd;
-        const t=(shade[a]*wa+shade[b]*wb+shade[a+72]*wc+shade[b+72]*wd)/weight;
-        let k=0;
-        while(k<levels.length-2&&levels[k+1]<t)k++;
-        const edge=Math.min(1,Math.max(0,(weight-.48)/.5));
-        const f=(t-levels[k])/(levels[k+1]-levels[k]),alpha=.86*edge*(2-edge);
-        for(let c=0;c<3;c++)rgba[i*4+c]=Math.round((colors[k][c]*(1-f)+colors[k+1][c]*f)*alpha);
+        if(!sea[i]||data[block+Math.floor(x/dx)]===missing)continue;
+        let val=0,w=0;
+        for(let j=0;j<4;j++){
+          if(north+j<0||north+j>=90)continue;
+          const idx=(north+j)*width+x;
+          val+=sum[idx]*ky[b+j];w+=weight[idx]*ky[b+j];
+        }
+        const k=3*Math.round(Math.min(1,val/w)*1023);
+        const fx=(x+.5)/3-.5,left=Math.floor(fx),tx=fx-left;
+        const p=top*stride+pad+left;
+        const alpha=(dist[p]*(1-tx)+dist[p+1]*tx)*(1-ty)+
+          (dist[p+stride]*(1-tx)+dist[p+stride+1]*tx)*ty;
+        for(let c=0;c<3;c++)rgba[i*4+c]=Math.round(ramp[k+c]*alpha);
         rgba[i*4+3]=Math.round(alpha*255);
       }
     }
@@ -108,10 +183,10 @@
       const circle=layer==="circle";
       const text=circle?'半径 2,688 公里的圆内有 '+records.length+' 条记录，<br>其中 <strong>'+records.filter(r=>r.conc>0).length+' 条</strong>检出了微塑料。':
         '全球共 <strong>'+count+' 条</strong>海面观测记录。<br>同一位置可能有多次采样。';
-      const links=circle?action("nemo","看四份帆船样本　→","action"):action("circle","去尼莫点　→","action");
+      const links=circle?action("story","回到尼莫点　→","action"):action("circle","尼莫点周围　→","action");
       return open+'NOAA 海面观测 · 1972—2024</div><h1>'+(circle?"尼莫点周围":"实测位置")+'</h1>'+
         '<p>'+text+'</p><div id="at-reading" aria-live="polite">'+reading()+'</div>'+
-        '<div class="sv-actions">'+links+action("global","回到分布图")+'</div></section>';
+        '<div class="sv-actions">'+links+action("global","全球分布")+'</div></section>';
     }
     const key='<div class="at-key" style="--ramp:linear-gradient(90deg,'+gradient+')">'+
       '<div>海面微塑料浓度（粒/立方米）</div><div class="at-bar"></div>'+
@@ -122,7 +197,7 @@
       '<input type="range" min="1" max="12" value="'+month+'" id="at-time" aria-label="月份"></div>';
     return open+'2000—2019 年观测 · 多年月均估算</div><h1>全球微塑料分布</h1>'+
       key+controls+'<div id="at-reading" aria-live="polite">'+(reading()||"未着色的海域缺少估算值。")+'</div>'+
-      '<div class="sv-actions">'+action("circle","去尼莫点　→","action")+action("stations","实测位置")+action("scale","塑料总量")+'</div></section>';
+      '<div class="sv-actions">'+action("story","回尼莫点　→","action")+action("stations","实测位置")+action("scale","塑料总量")+'</div></section>';
   }
   function pick(p){
     if(!showing()||stationMode()&&!p.records)return;

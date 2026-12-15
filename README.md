@@ -1,6 +1,6 @@
 # OceanSeek · 寻海
 
-[玩一局](https://treehaol.github.io/OceanSeek/) · [算法寻海](https://treehaol.github.io/OceanSeek/#algorithm) · [塑料调查](https://treehaol.github.io/OceanSeek/#samples) · [全球海洋塑料存量](https://treehaol.github.io/OceanSeek/#plastic) · [52 秒课堂演示](https://treehaol.github.io/OceanSeek/#demo)
+[玩一局](https://treehaol.github.io/OceanSeek/) · [算法寻海](https://treehaol.github.io/OceanSeek/#algorithm) · [尼莫点的水样](https://treehaol.github.io/OceanSeek/#samples) · [全球海洋塑料存量](https://treehaol.github.io/OceanSeek/#plastic) · [52 秒课堂演示](https://treehaol.github.io/OceanSeek/#demo)
 
 图寻是看图猜地点。寻海把玩法倒过来：给你一颗地球，找一片离陆地最远的海。
 
@@ -20,7 +20,9 @@
 
 ## 海水里的微塑料
 
-[全球分布图](https://treehaol.github.io/OceanSeek/#samples)展示每月海面非纤维微塑料的多年平均估算。颜色越暖，浓度越高。估算来自 [Isobe 等（2021），附件 3](https://doi.org/10.1186/s43591-021-00013-z)，结合 2000–2019 年采样和 1993–2018 年风浪气候资料。原始 Level 3pm 网格为经度 5° × 纬度 2°。颜色在有值的格内按对数尺度平滑过渡，点击返回原网格值。缺值海区沿用底图，测得的零值单独保留。
+2018 年 3 月 25 日，阿克苏诺贝尔号驶过南太平洋。船上这份水样的平均采水位置距离尼莫点约 594 公里。把它的坐标交给游戏里的测距程序，算出最近的陆地在约 2,311 公里外。研究人员在这份水样里检出了微塑料。[查看圆内四份帆船水样](https://treehaol.github.io/OceanSeek/#near)，其中三份的平均采水位置离岸超过 2,000 公里，四份都检出了微塑料。
+
+[全球分布图](https://treehaol.github.io/OceanSeek/#distribution)展示每月海面非纤维微塑料的多年平均估算。颜色越暖，浓度越高。估算来自 [Isobe 等（2021），附件 3](https://doi.org/10.1186/s43591-021-00013-z)，结合 2000–2019 年采样和 1993–2018 年风浪气候资料。原始 Level 3pm 网格为经度 5° × 纬度 2°。颜色在有值的格内按对数尺度平滑过渡，点击返回原网格值。缺值海区沿用底图，测得的零值单独保留。
 
 [实测位置](https://treehaol.github.io/OceanSeek/#stations)采用 [Nyadjro 等，NOAA NCEI 0306475](https://doi.org/10.25921/v8gj-k896) 的 Ocean Surface PS 和 CS 图层（2026-12-15 访问）。1972–2024 年共 16,183 条记录。缩小时合并屏幕上重叠的圆点；同一坐标可切换不同记录。各航次网孔和采样方法不同。
 

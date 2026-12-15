@@ -17,7 +17,10 @@
   const lab=document.createElement("dialog");
   lab.id="sv-lab";lab.setAttribute("aria-label","微塑料观察台");
   document.body.append(lab);
-  let local=false,chosen=-1,mode="count",size=0,numbered=false;
+  const shore=near.map(s=>OSGeo.query(s.lat,s.lon));
+  const remote=shore.filter((p,i)=>p.km>2000&&near[i].conc>0).length;
+  let local=false,story=false,chosen=-1,mode="count",size=0,numbered=false;
+  let revealAt=0,strokeFrame=0,route="samples";
   let scaleGlobe, animation=0, mass=75;
   const equator=40075;
   const scaleCanvas=document.createElement("canvas");
@@ -27,11 +30,15 @@
     scaleResize.disconnect();
   }
 
-  function reset(where="global",i=0) {
+  function reset(where="story",i=0) {
     stopScale();
+    cancelAnimationFrame(strokeFrame);
+    route=({nemo:"near",global:"distribution",story:"samples"})[where]||where;
     atlas.reset(where,i);
     if(lab.open)lab.close();
-    local=where==="nemo";
+    story=where==="story";
+    local=story||where==="nemo";
+    revealAt=story&&!matchMedia("(prefers-reduced-motion: reduce)").matches?performance.now()+420:0;
     chosen=local?Math.max(0,Math.min(near.length-1,i)):-1;
     size=0;mode="count";numbered=false;
   }
@@ -43,6 +50,7 @@
   }
   function legend() {
     if(atlas.showing())return atlas.legend();
+    if(story)return "点击橙点查看水样　·　橙线连接平均采水位置和最近的岸";
     return local?"点击编号查看样本":"点击采水点查看浓度　　● 检出　○ 记录为零";
   }
 
@@ -63,6 +71,12 @@
   function panel() {
     if(atlas.showing())return atlas.panel(!active());
     const s=current();
+    if(story){
+      return '<section class="sv sv-story"><div class="overline">尼莫点附近 · 2018 年 3 月 25 日</div>'+
+        '<h1>离岸两千多公里，<br>海水里也有微塑料</h1>'+
+        '<p>阿克苏诺贝尔号沿途过滤了约 '+fmt(s.liters)+' 升海水，平均采水位置距尼莫点约 '+fmt(s.km)+' 公里。</p>'+
+        '<div class="sv-actions">'+action("nemo","对照四份水样　→","action")+action("global","全球分布","link")+'</div></section>';
+    }
     if(!s){
       const title=all.length+" 份样本";
       const link=active()?'<button type="button" data-sv="point:0" title="按编号查看样本">'+title+'</button>':title;
@@ -72,19 +86,21 @@
         '<div class="sv-actions">'+action("nemo","看圆内四份　→","action")+action("global","回到分布图","link")+'</div></section>';
     }
     const heading=local?
-      '<div class="overline">环球帆船赛 · 2018 年 3 月</div><h1>四份帆船样本</h1>'+
-      '<p>圆内有四份样本来自这次帆船赛，<br>每份都检出了微塑料。</p>':
+      '<div class="overline">尼莫点周围 · 环球帆船赛</div><h1>四份水样都有微塑料</h1>'+
+      '<p>其中 '+remote+' 份的采水位置离岸超过 2,000 公里。</p>':
       '<div class="overline">环球帆船赛 · '+date(s)+'</div><h1>微塑料浓度</h1>';
-    const note=local?"距尼莫点 "+fmt(s.km)+" 公里":s.ship;
+    const note=local?"距尼莫点 "+fmt(s.km)+" 公里　·　离岸约 "+fmt(shore[chosen].km)+" 公里":s.ship;
     return '<section class="sv sv-detail">'+heading+sampleNav()+
       '<div class="sv-metric">'+value(s)+'</div>'+
-      '<div class="sv-note">'+note+(s.liters?'　·　过滤 '+s.liters+' 升':'')+'</div>'+
-      '<div class="sv-actions">'+action("count","看颗粒　→","action")+action("log","全航程","link")+action("global","分布图","link")+'</div></section>';
+      '<div class="sv-note">'+note+(!local&&s.liters?'　·　过滤 '+s.liters+' 升':'')+'</div>'+
+      '<div class="sv-actions">'+action("count","看颗粒　→","action")+action("log","全航程","link")+
+      (local?action("circle","周边观测","link"):action("story","尼莫点","link"))+'</div></section>';
   }
 
   function refresh(ms=750) {
     if(!active())return;
     host.innerHTML=panel();
+    try{history.replaceState(null,"","#"+route)}catch{}
     $("legend").textContent=legend();
     atlas.sync(true);
     M.paint();
@@ -92,6 +108,7 @@
   }
   function inspect(i,focus) {
     if(!active()||!list()[i])return;
+    if(story)reset("nemo",i);
     chosen=i;
     refresh(local?null:680);
     if(focus)host.querySelector(focus)?.focus({preventScroll:true});
@@ -111,11 +128,56 @@
       pen.lineWidth=1.45;pen.strokeStyle="#fffaf3";pen.stroke();
     }
   }
+  // Use the same nearest-coast calculation as the game, now at the sample position.
+  function sampleToLand(a) {
+    const s=current(), coast=shore[chosen], pen=a.pen;
+    const start=a.project(s),end=a.project(coast);
+    const t=revealAt?Math.max(0,Math.min(1,(performance.now()-revealAt)/1050)):1;
+    if(t<1){
+      cancelAnimationFrame(strokeFrame);
+      strokeFrame=requestAnimationFrame(()=>{if(stage.dataset.scene==="2"&&story)M.paint()});
+    }
+    const rad=Math.PI/180;
+    const vec=p=>[Math.cos(p.lat*rad)*Math.cos(p.lon*rad),Math.cos(p.lat*rad)*Math.sin(p.lon*rad),Math.sin(p.lat*rad)];
+    const u=vec(s),v=vec(coast);
+    function along(step) {
+      const [x,y,z]=u.map((val,i)=>val+step*(v[i]-val));
+      return a.project({lat:Math.atan2(z,Math.hypot(x,y))/rad,lon:Math.atan2(y,x)/rad});
+    }
+    pen.beginPath();
+    let last=start;
+    for(let i=0;i<=40;i++){
+      const p=along(t*i/40);
+      if(p.z>0&&last.z>0)pen.lineTo(p.x,p.y);
+      else pen.moveTo(p.x,p.y);
+      last=p;
+    }
+    pen.lineWidth=a.small?1.7:2.2;
+    pen.strokeStyle=a.gold;pen.stroke();
+    if(t<1)a.dot(last,a.gold,3);
+    else a.dot(end,a.gold,4);
+    if(story){
+      const center=a.project(nemo);
+      a.line(center,start,"#ffffff99",true);
+      a.dot(center,a.white,4);
+      a.label(center,"尼莫点",a.small?-24:-14,-28);
+      marker(a,s,chosen);
+      const inspectSample=active()?()=>inspect(0):null;
+      a.label(start,"采水位置",a.small?49:71,a.small?-14:-15,inspectSample,"coast sample-station");
+      if(t===1){
+        a.label(along(.54),fmt(coast.km)+" km",a.small?-53:-67,3,null,"distance-tag");
+        a.label(end,"最近陆地",a.small?-55:0,a.small?13:25);
+      }
+    }
+  }
   function overlay(a) {
     if(atlas.showing())return atlas.overlay(a);
     a.pen.save();
     if(local) {
       a.ring(nemo,nemo.km,a.sea,"0a");
+      for(const island of OSGeo.islands)a.dot(a.project(island),a.sea,a.small?2.6:3.7);
+      sampleToLand(a);
+      if(story){a.pen.restore();return}
       const center=a.project(nemo);
       a.dot(center,a.white,4.5);
       a.label(center,"尼莫点",0,-31,null,"");
@@ -333,9 +395,9 @@
     const id=e.target.closest("[data-sv]")?.dataset.sv;
     if(!id)return;
     const [cmd,arg]=id.split(":");
-    if(["global","nemo","circle","stations","log"].includes(cmd)) {
+    if(["story","global","nemo","circle","stations","log"].includes(cmd)) {
       reset(cmd);refresh(cmd==="stations"?null:1100);
-      if(!e.detail)host.querySelector(local?"#sv-pick":"button").focus({preventScroll:true});
+      if(!e.detail)host.querySelector(local&&!story?"#sv-pick":"button").focus({preventScroll:true});
     } else if(cmd==="point"||cmd==="prev"||cmd==="next") {
       const i=cmd==="point"?+arg:adjacent(cmd==="next"?1:-1);
       if(lab.open){chosen=i;showLab()}
@@ -363,7 +425,7 @@
   lab.addEventListener("close",()=>{
     stopScale();
     if(active()&&current()){
-      if(atlas.showing())atlas.reset("log");
+      if(atlas.showing()){atlas.reset("log");route="log"}
       refresh(local?null:580);
       host.querySelector('[data-sv="count"]').focus({preventScroll:true});
     }
@@ -388,5 +450,5 @@
   };
   lab.addEventListener("keydown",key);
   host.addEventListener("keydown",key);
-  window.OSSurvey={panel,overlay,legend,target,reset,showScale};
+  window.OSSurvey={panel,overlay,legend,target,reset,showScale,get route(){return route}};
 })();
