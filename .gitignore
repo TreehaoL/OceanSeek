@@ -1,0 +1,6 @@
+/geo/build/*.zip
+/geo/build/*.csv
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db

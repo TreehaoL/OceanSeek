@@ -1,0 +1,26 @@
+# OceanSeek 地理计算与航海采样数据
+
+网页依次载入 `geo/earth-data.js` 和 `geo/geo.js` 即可离线使用。距离单位为千米，坐标为十进制度，北纬、东经取正值。
+
+## 海岸数据与搜索
+
+陆地及岛屿边界采用 Natural Earth 的 [Land 5.1.1](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/) 和 [Minor Islands 4.1.0](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-minor-islands/)，比例尺为 1:1000 万，[公共领域数据](https://www.naturalearthdata.com/about/terms-of-use/)。预处理合并相邻陆块、移除经度切割线和原点处的 Null Island 制图占位面，保留 435,954 条边。内陆水域算作陆地。地图比例尺影响小岛与局部海岸的细节。
+
+为保留三个微小岛屿的地理信息，加入 [Hrvoje Lukatela 公布的 DCW 近岸顶点](https://www.lukatela.com/pointNemoRevisited/)：迪西环礁的 Pandora 小岛、莫图努伊岛和马赫岛。每处补充一个海岸点。[NOAA](https://oceanservice.noaa.gov/facts/nemo.html) 给出的参考坐标为南纬 48°52.6′、西经 123°23.6′，最近陆地约 2,688 千米。
+
+- `OSGeo.query(lat, lon)` 沿经线向北计数海岸交点，按奇偶性判定海陆。空间索引在三维地心坐标内筛选海岸线段，以线段投影估算近岸坐标，按 WGS84 椭球上的 Vincenty 反解比较候选距离。返回 `land`、`km` 与最近岸的 `lat`、`lon`。陆地点也有离岸距离，计分只取海上点。
+- `OSGeo.search()` 从 72 个 30°×30° 网格的中心开始。以“中心到陆地的距离 + 单元内移动距离上界”估计每个网格可达到的最大成绩。将仍可能超过当前最佳值的格子四等分，继续计算。搜索记录只存每次改善的海上坐标和分数。搜索本身只读取海岸几何数据。参考坐标用于结果对照和采样筛选。
+
+## 航行中的海水样本
+
+来源：[GEOMAR 团队，NOAA NCEI 0170967，版本 4.4](https://www.ncei.noaa.gov/data/oceans/archive/arc0119/0170967/4.4/data/1-data/MicroPlasticData/)，[Tanhua 等，2020，PLOS ONE](https://doi.org/10.1371/journal.pone.0243203) 及[附表 S1](https://doi.org/10.1371/journal.pone.0243203.s001)。
+
+网页加载两艘帆船 `mean_microplastic_data` 文件的全部 95 条记录（84 + 11），存为 `OSGeo.observations`。论文正文记载 96 份，附表与 NOAA 两个公开均值文件各合计 95 条，复算使用后者。每个坐标是一张滤膜对应采水位置的平均值。研究检测的颗粒粒径为 0.1 至 0.5 毫米，取水深度通常在水下 0.5 至 1.5 米。浓度和误差均以粒/立方米计。
+
+按地球平均半径 6,371 千米，以 NOAA 参考点为中心，用半正矢公式求每个平均位置的大圆距离。选出 2,688 千米内的记录，再按距离从近到远排序，得到 `OSGeo.samples`。这一步为课堂复算，四条观测来自 2018 年 3 月的第七航段。四个平均位置距圆心约 594、680、1,147 和 2,531 千米，浓度依次为 41±44、9±10、26±11、13±5 粒/立方米。浓度对应各自采样时段和采水范围。
+
+## 复现
+
+在项目根目录运行 `node geo/build/check.cjs` 检查海陆判定、跨日期变更线、搜索结果和采样筛选。测试环境为 Node.js 24。
+
+重新生成数据需 Python 3、NumPy、Shapely 2.1。运行 `python geo/build/pack.py`，工具从发布机构下载缺少的源数据，生成 `geo/earth-data.js`。源文件放在 `geo/build/`；网页运行仅使用两个 JS 文件。

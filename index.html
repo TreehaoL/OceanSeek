@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="在地球上寻找离陆地最远的海，再把真实的微塑料采样记录放回海图。">
+  <title>OceanSeek 寻海 · 离陆地最远的海</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+</head>
+<body>
+  <main id="stage" data-scene="0">
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <canvas id="globe" aria-hidden="true"></canvas>
+    <canvas id="surface" tabindex="0" role="application" aria-label="地球仪。方向键旋转，回车在球心落点，加减号缩放。"></canvas>
+    <div id="markers"></div>
+    <header>
+      <a id="home" href="#explore" aria-label="回到寻海起点"><img src="./mark.svg" alt="">OceanSeek</a>
+      <nav aria-label="探索章节">
+        <button data-goto="0" aria-pressed="true"><small>01</small>反向图寻</button>
+        <button data-goto="1"><small>02</small>尼莫点</button>
+        <button data-goto="2"><small>03</small>海水样本</button>
+      </nav>
+      <div class="tools">
+        <button id="play"><svg viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg><span>自动演示</span></button>
+        <button id="info" aria-label="课程与资料" title="课程与资料"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7v.5"/></svg></button>
+      </div>
+    </header>
+    <article class="text" id="intro">
+      <div class="overline">海洋与人类可持续发展</div>
+      <h1>寻找一片<br>最远的海</h1>
+      <p>在地球上选一处海面。<br>离最近的陆地越远，得分越高。</p>
+      <div class="readout" aria-live="polite">
+        <div class="tag" id="scoreLabel">起始落点 · 离岸距离</div>
+        <div class="value"><strong id="score">—</strong><span>km</span></div>
+        <div class="coord" id="location">正在读取海岸线</div>
+        <div class="hint" id="best">拖动旋转，点击海面重新落点</div>
+      </div>
+      <button class="action" id="find">启动全球搜索<i>→</i></button>
+    </article>
+    <article class="text" id="nemo" hidden>
+      <div class="overline" id="searchLabel">南太平洋 · 海洋难抵极</div>
+      <h1 id="nemoTitle">尼莫点</h1>
+      <p id="nemoMessage">从这里向四周出发，最先抵达的三处陆地，几乎同样遥远。</p>
+      <div class="readout" aria-live="polite">
+        <div class="tag" id="radiusLabel">至最近陆地约</div>
+        <div class="value"><strong id="radius">2,688</strong><span>km</span></div>
+        <div class="coord" id="nemoCoord">48°52.6′S　123°23.6′W</div>
+        <div class="hint" id="searchMeta">坐标与距离参考 NOAA</div>
+      </div>
+      <button class="action" id="reveal">查看圆内的海水样本<i>→</i></button>
+    </article>
+    <article class="text" id="samples" hidden>
+      <div class="overline">环球帆船赛 · 2018 年 3 月</div>
+      <h1>圆内的海水</h1>
+      <p>两艘帆船，四份样本。<br>四份都检出了微塑料。</p>
+      <div class="samples" role="group" aria-label="选择采样记录"></div>
+      <div class="readout" aria-live="polite">
+        <div class="tag" id="ship"></div>
+        <div class="value"><strong id="conc"></strong><span>粒 / m³</span></div>
+        <div class="coord" id="sampleLoc"></div>
+        <div class="hint" id="water"></div>
+      </div>
+      <button class="action" id="story">微塑料从哪里来？<i>→</i></button>
+    </article>
+    <aside id="zoom" aria-label="球面视图">
+      <button aria-label="放大" id="in">+</button>
+      <button aria-label="缩小" id="out">−</button>
+      <button aria-label="恢复视野" id="fit" title="恢复视野"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button>
+    </aside>
+    <footer>
+      <div id="meta">地球影像 · NASA Blue Marble</div>
+      <div id="legend">拖动旋转　/　滚轮缩放　/　点击选点</div>
+      <button id="full" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M8 4H4v4M16 4h4v4M4 16v4h4m12-4v4h-4"/></svg></button>
+    </footer>
+    <div id="time"></div>
+  </main>
+  <dialog id="notes" aria-labelledby="noteTitle">
+    <form method="dialog"><button aria-label="关闭">×</button></form>
+    <div class="overline">海洋与人类可持续发展</div>
+    <h2 id="noteTitle">距离之外的海洋</h2>
+    <h3>一片相连的海洋</h3>
+    <p>沿海垃圾、河流携带的废弃物和遗失的渔具都可能成为海洋塑料的来源。日晒和磨损使塑料逐渐破碎，海流能把部分碎片带到远海。滤食动物在摄食时也可能把微塑料一同吞下。圆内的样本记录了检出位置，具体来源仍需另外追踪。</p>
+    <h3>帆船怎样兼做观测船？</h3>
+    <p>两艘赛艇把制水机的部分进水分到滤网，随船记录位置和过水量。研究人员在实验室分析 0.1 至 0.5 毫米的颗粒。橙点代表每份样本在取样期间的平均位置，标注的是它与尼莫点的球面距离。浓度和 ± 数值沿用论文附表，结果仅描述这四份样本。</p>
+    <h3>让塑料有可追踪的去向</h3>
+    <p>越早回收，塑料越少有机会破碎、分散。浙江“蓝色循环”向参与回收的渔民和居民支付报酬，再用数字平台记录海洋塑料的收集、转运与再利用。消费者可以扫描产品二维码查看再生材料的来历。</p>
+    <h3>数据与阅读</h3>
+    <ul>
+      <li><a href="https://oceanservice.noaa.gov/facts/nemo.html">NOAA · 尼莫点坐标、三座岛屿及参考距离</a></li>
+      <li><a href="https://geofaber.github.io/pointNemo/index.html">Lukatela · 尼莫点的计算方法</a></li>
+      <li><a href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0243203">Tanhua 等，2020 · 环球帆船赛微塑料研究</a> / <a href="https://doi.org/10.1371/journal.pone.0243203.s001">附表 S1</a></li>
+      <li><a href="https://marinedebris.noaa.gov/why-marine-debris-problem/ingestion">NOAA · 海洋生物如何摄入塑料</a></li>
+      <li><a href="https://www.unep.org/championsofearth/zh-hans/laureates/2023/lansexunhuan">联合国环境规划署 · 浙江蓝色循环</a></li>
+      <li><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">地球纹理 · NASA Earth Observatory, Blue Marble</a></li>
+      <li><a href="https://github.com/TreehaoL/OceanSeek">OceanSeek · 海岸线数据、精度说明与源代码</a></li>
+    </ul>
+  </dialog>
+  <noscript>请使用启用 JavaScript 的浏览器打开寻海。</noscript>
+  <script src="./geo/earth-data.js"></script>
+  <script src="./geo/geo.js"></script>
+  <script src="./globe/earth.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

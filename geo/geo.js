@@ -1,0 +1,226 @@
+(() => {
+  'use strict';
+
+  const RAD = Math.PI / 180;
+  const A = 6378.137, F = 1 / 298.257223563, B = A * (1 - F);
+  const E2 = F * (2 - F);
+  const islands = [
+    {name: '迪西环礁', en: 'Ducie (Pandora)', lat: -24.6776, lon: -124.79052},
+    {name: '莫图努伊岛', en: 'Motu Nui', lat: -27.20814, lon: -109.4592},
+    {name: '马赫岛', en: 'Maher', lat: -72.96584, lon: -126.3752202}
+  ];
+  const nemo = {lat: -(48 + 52.6 / 60), lon: -(123 + 23.6 / 60), km: 2688};
+  const [count, leaf, scale, encoded] = window.OSShore;
+  const geo = new Float64Array(count * 4);
+  const xyz = new Float64Array(count * 6);
+  const strips = Array.from({length: 360}, () => []);
+  const levels = Math.ceil(Math.log2(count / leaf));
+  const tree = new Float64Array((2 << levels) * 6);
+
+  // Inverse WGS84 distance (Vincenty). Only nearby shores are compared.
+  function distance(lat1, lon1, lat2, lon2) {
+    const u1 = Math.atan((1 - F) * Math.tan(lat1 * RAD));
+    const u2 = Math.atan((1 - F) * Math.tan(lat2 * RAD));
+    const s1 = Math.sin(u1), c1 = Math.cos(u1), s2 = Math.sin(u2), c2 = Math.cos(u2);
+    const L = (lon2 - lon1) * RAD;
+    let lambda = L, sinSigma, cosSigma, sigma, cos2a, m;
+    for (let i = 0; i < 12; i++) {
+      const sl = Math.sin(lambda), cl = Math.cos(lambda);
+      sinSigma = Math.hypot(c2 * sl, c1 * s2 - s1 * c2 * cl);
+      if (sinSigma === 0) return 0;
+      cosSigma = s1 * s2 + c1 * c2 * cl;
+      sigma = Math.atan2(sinSigma, cosSigma);
+      const sina = c1 * c2 * sl / sinSigma;
+      cos2a = Math.max(0, 1 - sina * sina);
+      m = cos2a < 1e-14 ? 0 : cosSigma - 2 * s1 * s2 / cos2a;
+      const C = F * cos2a * (4 + F * (4 - 3 * cos2a)) / 16;
+      const prev = lambda;
+      lambda = L + (1 - C) * F * sina *
+        (sigma + C * sinSigma * (m + C * cosSigma * (2 * m * m - 1)));
+      if (Math.abs(lambda - prev) < 1e-12) break;
+    }
+    const u = cos2a * E2 / (1 - E2);
+    const a = 1 + u / 16384 * (4096 + u * (-768 + u * (320 - 175 * u)));
+    const b = u / 1024 * (256 + u * (-128 + u * (74 - 47 * u)));
+    const delta = b * sinSigma * (m + b / 4 * (cosSigma * (2 * m * m - 1) -
+      b / 6 * m * (4 * sinSigma * sinSigma - 3) * (4 * m * m - 3)));
+    return B * a * (sigma - delta);
+  }
+
+  function position(lat, lon, buffer, offset) {
+    const s = Math.sin(lat * RAD);
+    const n = A / Math.sqrt(1 - E2 * s * s);
+    const r = n * Math.cos(lat * RAD);
+    buffer[offset] = r * Math.cos(lon * RAD);
+    buffer[offset + 1] = r * Math.sin(lon * RAD);
+    buffer[offset + 2] = n * (1 - E2) * s;
+  }
+
+  function decode() {
+    const bytes = atob(encoded);
+    let cursor = 0, x = 0, y = 0;
+    function read() {
+      let v = 0, shift = 0, c;
+      do {
+        c = bytes.charCodeAt(cursor++);
+        v |= (c & 127) << shift;
+        shift += 7;
+      } while (c & 128);
+      return (v >>> 1) ^ -(v & 1);
+    }
+    for (let j = 0; j < count; j++) {
+      const i = j * 4;
+      for (let k = 0; k < 2; k++) {
+        x += read();
+        y += read();
+        geo[i + 2*k] = x / scale;
+        geo[i + 2*k+1] = y / scale;
+        position(y / scale, x / scale, xyz, j * 6 + 3 * k);
+      }
+      const west = Math.floor(Math.min(geo[i], geo[i+2]));
+      const east = Math.floor(Math.max(geo[i], geo[i+2]));
+      for (let s = west; s <= east && s < 180; s++) strips[s + 180].push(i);
+    }
+    if (cursor !== bytes.length) throw new Error('Invalid shoreline payload');
+    for (let j = 0; j < strips.length; j++) strips[j] = Int32Array.from(strips[j]);
+  }
+
+  // Binary hierarchy over the reordered segments. Bounding boxes use Cartesian
+  // coordinates, so points on opposite sides of the date line remain neighbors.
+  function build(node, start, end) {
+    const i = node * 6;
+    if (end - start > leaf) {
+      const mid = (start + end) >> 1;
+      build(2 * node, start, mid);
+      build(2 * node + 1, mid, end);
+      for (let k = 0; k < 3; k++) {
+        tree[i+k] = Math.min(tree[2*i+k], tree[2*i+6+k]);
+        tree[i+3+k] = Math.max(tree[2*i+3+k], tree[2*i+9+k]);
+      }
+    } else {
+      for (let k = 0; k < 3; k++) {
+        let min = Infinity, max = -Infinity;
+        for (let j = start * 6 + k; j < end * 6; j += 3) {
+          min = Math.min(min, xyz[j]);
+          max = Math.max(max, xyz[j]);
+        }
+        tree[i+k] = min;
+        tree[i+3+k] = max;
+      }
+    }
+  }
+
+  // Count crossings along a meridian to the North Pole, over the Arctic Ocean.
+  function isLand(lat, lon) {
+    if (lat <= -89.9999) return true;
+    let inside = false;
+    const strip = strips[Math.floor(lon) + 180];
+    for (let j = 0; j < strip.length; j++) {
+      const i = strip[j], x = geo[i], x2 = geo[i+2];
+      if ((x > lon) !== (x2 > lon) &&
+          geo[i+1] + (geo[i+3] - geo[i+1]) * (lon - x) / (x2 - x) > lat) inside = !inside;
+    }
+    return inside;
+  }
+
+  function query(lat, lon) {
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon)) {
+      throw new RangeError('Expected valid latitude and longitude in degrees');
+    }
+    lon = ((lon + 180) % 360 + 360) % 360 - 180;
+    const p = [0, 0, 0];
+    position(lat, lon, p, 0);
+    const [x,y,z] = p;
+    let km = Infinity, limit = Infinity, nearLat, nearLon;
+
+    function consider(a, b) {
+      const d = distance(lat, lon, a, b);
+      if (d < km) {
+        km = d; nearLat = a; nearLon = b;
+        // Upper chord bound from the largest WGS84 radius of curvature.
+        const chord = 12800 * Math.sin(Math.min(d / 12800, Math.PI / 2)) + 0.15;
+        limit = chord * chord;
+      }
+    }
+    function lower(node) {
+      const i = node * 6;
+      const dx = Math.max(tree[i] - x, 0, x - tree[i+3]);
+      const dy = Math.max(tree[i+1] - y, 0, y - tree[i+4]);
+      const dz = Math.max(tree[i+2] - z, 0, z - tree[i+5]);
+      return dx * dx + dy * dy + dz * dz;
+    }
+    function visit(node, start, end) {
+      if (end - start > leaf) {
+        const mid = (start + end) >> 1;
+        const a = lower(2 * node), b = lower(2 * node + 1);
+        if (a <= b) {
+          if (a <= limit) visit(2 * node, start, mid);
+          if (b <= limit) visit(2 * node + 1, mid, end);
+        } else {
+          if (b <= limit) visit(2 * node + 1, mid, end);
+          if (a <= limit) visit(2 * node, start, mid);
+        }
+        return;
+      }
+      for (let j = start; j < end; j++) {
+        const i = j * 6;
+        const dx = x - xyz[i], dy = y - xyz[i+1], dz = z - xyz[i+2];
+        const tx = xyz[i+3] - xyz[i], ty = xyz[i+4] - xyz[i+1], tz = xyz[i+5] - xyz[i+2];
+        const t = Math.max(0, Math.min(1, (dx * tx + dy * ty + dz * tz) /
+          (tx * tx + ty * ty + tz * tz)));
+        const d = (dx - t * tx)**2 + (dy - t * ty)**2 + (dz - t * tz)**2;
+        if (d > limit) continue;
+        const k = j * 4;
+        consider(geo[k+1] + t * (geo[k+3] - geo[k+1]), geo[k] + t * (geo[k+2] - geo[k]));
+      }
+    }
+    visit(1, 0, count);
+    // Include three tiny island vertices absent or generalized in the 1:10m map.
+    for (const island of islands) {
+      if (Math.abs(lat - island.lat) * 110 < km) consider(island.lat, island.lon);
+    }
+    return {land: km < 1e-7 || isLand(lat, lon), km, lat: nearLat, lon: nearLon};
+  }
+
+  function search() {
+    let cells = [], best = {km: -1};
+    const history = [];
+    for (let lat = -75; lat <= 75; lat += 30) {
+      for (let lon = -165; lon <= 165; lon += 30) cells.push({lat, lon});
+    }
+    // Distance to a set can increase by at most the distance moved. Drop cells
+    // whose center + corner bound cannot beat the current best ocean center.
+    for (let half = 15; half > 0.00005; half /= 2) {
+      const prev = best, next = [];
+      for (const cell of cells) {
+        const {lat, lon} = cell;
+        const {land, km} = query(lat, lon);
+        if (!land && km > best.km) best = {lat, lon, km};
+        const maxCos = Math.cos(Math.max(0, Math.abs(lat) - half) * RAD);
+        cell.bound = (land ? 0 : km) + half * 112 * Math.hypot(1, maxCos);
+      }
+      if (best !== prev) history.push(best);
+      for (const {lat, lon, bound} of cells) {
+        if (bound < best.km) continue;
+        for (const a of [-half/2, half/2]) {
+          for (const b of [-half/2, half/2]) next.push({lat: lat + a, lon: lon + b});
+        }
+      }
+      cells = next;
+    }
+    return history;
+  }
+
+  // Apply the spherical classroom circle to every filter mean, before considering concentration.
+  const observations = window.OSFilters.map(([lat, lon, conc, error, yacht, liters, date]) => {
+    const ship = yacht === 1 ? 'Turn the Tide on Plastic' : 'AkzoNobel';
+    const a = Math.sin((lat - nemo.lat) * RAD / 2)**2 +
+      Math.cos(lat * RAD) * Math.cos(nemo.lat * RAD) * Math.sin((lon - nemo.lon) * RAD / 2)**2;
+    return {lat, lon, km: 12742 * Math.asin(Math.sqrt(a)), conc, error, ship, liters, date};
+  });
+  const samples = observations.filter(row => row.km <= nemo.km).sort((a,b) => a.km - b.km);
+
+  decode();
+  build(1, 0, count);
+  window.OSGeo = {query, search, samples, observations, islands, nemo, count};
+})();
