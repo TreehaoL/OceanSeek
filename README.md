@@ -4,7 +4,7 @@
 
 图寻是看图猜地点。寻海把玩法倒过来：给你一颗地球，找一片离陆地最远的海。
 
-## 三次机会，你能离岸多远？
+## 反向图寻
 
 点击海面，按住光点可以拖动。确定落点后，从你选的地方往外画一个圆。圆碰到的第一块陆地决定了分数，哪怕那只是一座小岛。三次取最好成绩，最后看看你的圆和尼莫点的圆能差多少。
 
@@ -12,7 +12,7 @@
 
 还可以[放大珠江口](https://treehaol.github.io/OceanSeek/#pearl)，看看广州、深圳和香港之间的海岸线。点击海面测距，点橙色标记看最近的岸。放大镜可以搜索地名或输入纬度、经度，例如 `22.2, 113.8`。图层菜单能切换地名、海岸线和经纬网，也能调亮地图。
 
-## 电脑怎样找到离岸最远的海？
+## 搜索算法
 
 [算法寻海](https://treehaol.github.io/OceanSeek/#algorithm)把一次实际搜索整理成八步。先试全球 72 格的中心。某格里的任何一个点能达到的离岸距离，都有一个上限：中心点的离岸距离，加上从中心到格内各处所需路程的上界。连这个上限都赶不上当前纪录的格子，可以直接排除。把留下的每一格分为四格，继续算。
 
@@ -20,11 +20,22 @@
 
 ## 海水里的微塑料
 
-[环球航线](https://treehaol.github.io/OceanSeek/#samples)使用 NOAA 两张平均位置表。95 条记录中有 89 条的浓度大于零。圆点标出平均采水位置，实心表示检出微塑料，空心表示记录值为零。点地图上的采水位置，或点正文中的「95 份样本」，可按编号查阅浓度和过滤水量。原论文正文另有 96 份滤样、93 份检出的统计。
+[全球分布图](https://treehaol.github.io/OceanSeek/#samples)展示每月海面非纤维微塑料的多年平均估算。颜色越暖，浓度越高。估算来自 [Isobe 等（2021），附件 3](https://doi.org/10.1186/s43591-021-00013-z)，结合 2000–2019 年采样和 1993–2018 年风浪气候资料。原始 Level 3pm 网格为经度 5° × 纬度 2°。颜色在有值的格内按对数尺度平滑过渡，点击返回原网格值。缺值海区沿用底图，测得的零值单独保留。
 
-[尼莫点周围](https://treehaol.github.io/OceanSeek/#near)半径约 2,688 公里的圆里有四份样本的平均位置。点开颗粒示意图，比较每立方米浓度、实际过滤水量和不确定度。切到颗粒大小，可以把碎片和自动铅笔芯放在同一比例下看。
+[实测位置](https://treehaol.github.io/OceanSeek/#stations)采用 [Nyadjro 等，NOAA NCEI 0306475](https://doi.org/10.25921/v8gj-k896) 的 Ocean Surface PS 和 CS 图层（2026-12-15 访问）。1972–2024 年共 16,183 条记录。缩小时合并屏幕上重叠的圆点；同一坐标可切换不同记录。各航次网孔和采样方法不同。
 
-[全球有多少塑料？](https://treehaol.github.io/OceanSeek/#plastic)用 [UNEP 的全球海洋塑料存量估计](https://www.unep.org/en/what-we-do/ocean-seas-and-coasts/ecosystem-degradation-pollution/plastic-pollution-marine-litter)做单独的量级换算。按每辆车长 10 米、载重 10 吨，滑动估计值就能看到车队总长度相当于多少个[赤道周长](https://education.nationalgeographic.org/resource/equator/)。这里计算的是各种尺寸的塑料总量。
+[尼莫点周围的观测](https://treehaol.github.io/OceanSeek/#circle)：按球面距离筛选半径 2,688 公里内的记录，21 个位置共 36 条，其中 33 条浓度大于零，包含下述帆船赛的四份样本。
+
+[环球航线](https://treehaol.github.io/OceanSeek/#log)使用 NOAA 两张平均位置表。95 条记录中有 89 条的浓度大于零。圆点标出平均采水位置，实心表示检出微塑料，空心表示记录值为零。点地图上的采水位置，或点正文中的「95 份样本」，可按编号查阅浓度和过滤水量。原论文正文另有 96 份滤样、93 份检出的统计。
+
+[帆船赛南太平洋航段](https://treehaol.github.io/OceanSeek/#near)半径约 2,688 公里的圆里有四份样本的平均位置。点开颗粒示意图，比较每立方米浓度、实际过滤水量和不确定度。切到颗粒大小，可以把碎片和自动铅笔芯放在同一比例下看。
+
+[全球海洋塑料存量](https://treehaol.github.io/OceanSeek/#plastic)用 [UNEP 的全球海洋塑料存量估计](https://www.unep.org/en/what-we-do/ocean-seas-and-coasts/ecosystem-degradation-pollution/plastic-pollution-marine-litter)做单独的量级换算。按每辆车长 10 米、载重 10 吨，滑动估计值就能看到车队总长度相当于多少个[赤道周长](https://education.nationalgeographic.org/resource/equator/)。这里计算的是各种尺寸的塑料总量。
+
+### 数据复算
+
+* 将[月均数据包](https://static-content.springer.com/esm/art%3A10.1186%2Fs43591-021-00013-z/MediaObjects/43591_2021_13_MOESM3_ESM.zip)中的 Level3pmR1.csv 交给 `node tools/build-months.mjs 路径/Level3pmR1.csv`。按月重排为北到南、从 180°W 起的 16 位小端整数，以千分之一粒/立方米为单位，65535 表示原表的 -9999。数据改编、再编码与地图着色遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。
+* `node tools/build-surface.mjs` 读取 NOAA 两张在线表，保留坐标、浓度、年份和出处。[数据库目录](https://catalog.data.gov/dataset/the-noaa-ncei-global-marine-microplastics-harmonized-database-during-1972-04-20-to-present)标明 CC0。后续更新可能改变记录数。
 
 ## 操作和离线运行
 

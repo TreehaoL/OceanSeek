@@ -287,5 +287,24 @@
 
   decode();
   build(1, 0, count);
-  window.OSGeo = {query, search, trace, coastPath, samples, observations, islands, nemo, count};
+  // Sweep each longitude once. The same coast crossings drive isLand and the raster mask.
+  function seaMask(width,height) {
+    const mask=new Uint8Array(width*height);
+    for(let x=0;x<width;x++){
+      const lon=(x+.5)*360/width-180, cuts=[];
+      for(const i of strips[Math.floor(lon)+180]){
+        const a=geo[i],b=geo[i+2];
+        if((a>lon)!==(b>lon))cuts.push(geo[i+1]+(geo[i+3]-geo[i+1])*(lon-a)/(b-a));
+      }
+      cuts.sort((a,b)=>b-a);
+      let j=0;
+      for(let y=0;y<height;y++){
+        const lat=90-(y+.5)*180/height;
+        while(j<cuts.length&&cuts[j]>lat)j++;
+        mask[x+y*width]=1-(j&1);
+      }
+    }
+    return mask;
+  }
+  window.OSGeo = {query, search, trace, coastPath, samples, observations, islands, nemo, count, seaMask, isLand};
 })();

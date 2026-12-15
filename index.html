@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="你能在地球上找到离岸最远的海吗？三次机会，小岛也算陆地。">
+  <meta name="description" content="搜索离陆地最远的海，查看全球海面微塑料分布与尼莫点周围的观测记录。">
   <title>OceanSeek 寻海 · 离陆地最远的海</title>
   <link rel="stylesheet" href="./style.css?v=3">
   <link rel="stylesheet" href="./geo/solver.css">
-  <link rel="stylesheet" href="./survey.css?v=4">
+  <link rel="stylesheet" href="./survey.css?v=5">
   <link rel="preload" href="./globe/blue-marble.js" as="script">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
 </head>
@@ -59,25 +59,29 @@
   </main>
   <dialog id="places" aria-label="找地点">
     <form method="dialog"><button aria-label="关闭">×</button></form>
-    <h3>想去哪儿？</h3>
+    <h3>查找地点</h3>
     <input id="place" type="search" placeholder="地名，或纬度、经度（如 22.2, 113.8）" aria-label="地名或纬度、经度" autocomplete="off">
     <div id="results"></div>
   </dialog>
   <dialog id="notes" aria-labelledby="noteTitle">
     <form method="dialog"><button aria-label="关闭">×</button></form>
     <div class="overline">海洋与人类可持续发展</div>
-    <h2 id="noteTitle">这片海里有什么？</h2>
-    <h3>船在比赛，谁来取水？</h3>
-    <p>远航时，船员要用海水制淡水。2018 年 3 月，两艘参赛帆船给进水管接了个分支，让一部分海水经过滤网。船员换一次滤网平均用时不到一分钟。回到实验室，研究人员再辨认其中 0.1 至 0.5 毫米的塑料颗粒。</p>
-    <h3>一张滤网，为什么只标一个点？</h3>
-    <p>船一边走一边取水。图上每个点是这份样本的平均采水位置。两份公开位置表共 95 条记录，89 条的微塑料浓度大于零。尼莫点周围半径约 2,688 公里的圆里有 4 条。浓度旁的 ± 表示原研究报告的不确定度。</p>
-    <p>地图使用 NOAA 归档的两份平均位置表。论文正文另有全赛程 96 份滤样、93 份检出的统计。地图上的比例只描述这 95 条记录，海面上未采样的地方留白。</p>
-    <h3>它们从哪儿来的？</h3>
-    <p>河流会把陆地上的垃圾带进海，海里也有渔船遗失的网。塑料在日晒和磨损下逐渐破碎，有些碎片随海流漂向远处，也可能和食物一起被小鱼吞下。采样告诉我们在哪里找到了塑料。要追到它的源头，还得另找线索。</p>
-    <h3>一张旧网还能去哪儿？</h3>
-    <p>浙江台州的渔民把废网送到回收点，可以领到一笔钱。当地的“蓝色循环”项目记录每批塑料的去向。有些塑料后来做成了手机壳，扫一下产品上的二维码，就能查到谁收集、谁转运、谁加工。</p>
-    <h3>数据与阅读</h3>
+    <h2 id="noteTitle">海图与数据</h2>
+    <h3>微塑料分布</h3>
+    <p>颜色越暖，海面微塑料浓度越高。拖动月份查看季节变化，点海面读取该网格的估算值。</p>
+    <h3>采水位置</h3>
+    <p>每个圆点代表一个采水位置。帆船沿途取水，图上标的是这段航程的平均位置。</p>
+    <details>
+      <summary>采样方法与单位</summary>
+      <p>Isobe 等结合海面观测和多年风浪资料，估算各月的非纤维微塑料浓度。每格跨经度 5°、纬度 2°。缺值处保留海图底色。</p>
+      <p>实测位置来自 NOAA 的海面观测库。同一位置可以有多条记录，点击“下一条”切换。</p>
+      <p>帆船从海水淡化设备的进水管引水，用滤网收集颗粒。实验室统计了粒径 0.1 到 0.5 毫米的微塑料。浓度以粒/立方米表示，± 后面是研究报告的不确定度。</p>
+    </details>
+    <details>
+      <summary>数据来源与延伸阅读</summary>
     <ul>
+      <li><a href="https://doi.org/10.1186/s43591-021-00013-z">Isobe 等，2021 · 附件 3，Level 3pm</a>，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>，重新编码并着色</li>
+      <li><a href="https://doi.org/10.25921/v8gj-k896">NOAA NCEI 0306475 · 海面观测</a></li>
       <li><a href="https://oceanservice.noaa.gov/facts/nemo.html">NOAA · 尼莫点坐标、三座岛屿及参考距离</a></li>
       <li><a href="https://geofaber.github.io/pointNemo/index.html">Lukatela · 尼莫点的计算方法</a></li>
       <li><a href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0243203">Tanhua 等，2020 · 环球帆船赛微塑料研究</a> / <a href="https://doi.org/10.1371/journal.pone.0243203.s001">附表 S1</a></li>
@@ -87,16 +91,20 @@
       <li><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">地球纹理 · NASA Earth Observatory, Blue Marble</a></li>
       <li><a href="https://github.com/TreehaoL/OceanSeek">OceanSeek · 海岸线数据、精度说明与源代码</a></li>
     </ul>
+    </details>
   </dialog>
   <noscript>请使用启用 JavaScript 的浏览器打开寻海。</noscript>
   <script src="./geo/earth-data.js"></script>
-  <script src="./geo/geo.js?v=3"></script>
+  <script src="./geo/geo.js?v=5"></script>
   <script src="./geo/names.js"></script>
   <script src="./geo/detail.js"></script>
-  <script src="./globe/earth.js?v=2"></script>
-  <script src="./map.js?v=3"></script>
-  <script src="./geo/solver.js"></script>
-  <script src="./survey.js?v=4"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./globe/earth.js?v=5"></script>
+  <script src="./map.js?v=5"></script>
+  <script src="./geo/solver.js?v=5"></script>
+  <script src="./geo/months.js"></script>
+  <script src="./geo/surface-data.js"></script>
+  <script src="./geo/atlas.js"></script>
+  <script src="./survey.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Tanhua et al. (2020), S1 Table. All statistics use the records with positions.
 (() => {
   "use strict";
-  const M=window.SeaMap, {observations:all,samples:near,nemo}=window.OSGeo;
+  const M=window.SeaMap, atlas=window.OSAtlas, {observations:all,samples:near,nemo}=window.OSGeo;
   const $=id=>document.getElementById(id);
   const stage=$("stage"), host=$("panel");
   const active=()=>stage.dataset.scene==="2"&&!stage.hasAttribute("data-replay");
@@ -29,17 +29,20 @@
 
   function reset(where="global",i=0) {
     stopScale();
+    atlas.reset(where,i);
     if(lab.open)lab.close();
     local=where==="nemo";
     chosen=local?Math.max(0,Math.min(near.length-1,i)):-1;
     size=0;mode="count";numbered=false;
   }
   function target() {
+    if(atlas.showing())return atlas.target();
     if(local)return {...nemo,zoom:1.93};
     if(current())return {...current(),zoom:1.45};
     return {lat:-5,lon:-28,zoom:1};
   }
   function legend() {
+    if(atlas.showing())return atlas.legend();
     return local?"点击编号查看样本":"点击采水点查看浓度　　● 检出　○ 记录为零";
   }
 
@@ -58,6 +61,7 @@
       '<button type="button" data-sv="next" aria-label="下一份样本">→</button></div>';
   }
   function panel() {
+    if(atlas.showing())return atlas.panel(!active());
     const s=current();
     if(!s){
       const title=all.length+" 份样本";
@@ -65,23 +69,24 @@
       return '<section class="sv sv-world"><div class="overline">环球帆船赛 · 2017—2018</div>'+
         '<h1>海水里的微塑料</h1>'+
         '<p>图上的 '+link+'来自两艘帆船。<br>其中 <strong>'+positive+' 份</strong>检出了微塑料。</p>'+
-        '<div class="sv-actions">'+action("nemo","去尼莫点　→","action")+action("scale","全球海洋塑料总量","link")+'</div></section>';
+        '<div class="sv-actions">'+action("nemo","看圆内四份　→","action")+action("global","回到分布图","link")+'</div></section>';
     }
     const heading=local?
-      '<div class="overline">南太平洋 · 2018 年 3 月</div><h1>尼莫点附近</h1>'+
-      '<p>半径 2,688 公里内的四份海水样本，<br>都检出了微塑料。</p>':
+      '<div class="overline">环球帆船赛 · 2018 年 3 月</div><h1>四份帆船样本</h1>'+
+      '<p>圆内有四份样本来自这次帆船赛，<br>每份都检出了微塑料。</p>':
       '<div class="overline">环球帆船赛 · '+date(s)+'</div><h1>微塑料浓度</h1>';
     const note=local?"距尼莫点 "+fmt(s.km)+" 公里":s.ship;
     return '<section class="sv sv-detail">'+heading+sampleNav()+
       '<div class="sv-metric">'+value(s)+'</div>'+
       '<div class="sv-note">'+note+(s.liters?'　·　过滤 '+s.liters+' 升':'')+'</div>'+
-      '<div class="sv-actions">'+action("count","放大看颗粒　→","action")+action("global","返回全航程","link")+'</div></section>';
+      '<div class="sv-actions">'+action("count","看颗粒　→","action")+action("log","全航程","link")+action("global","分布图","link")+'</div></section>';
   }
 
   function refresh(ms=750) {
     if(!active())return;
     host.innerHTML=panel();
     $("legend").textContent=legend();
+    atlas.sync(true);
     M.paint();
     if(ms!=null)M.fly(target(),ms);
   }
@@ -107,6 +112,7 @@
     }
   }
   function overlay(a) {
+    if(atlas.showing())return atlas.overlay(a);
     a.pen.save();
     if(local) {
       a.ring(nemo,nemo.km,a.sea,"0a");
@@ -201,12 +207,12 @@
 
   function countView(s) {
     let content='<div class="sv-over">样本 '+number(chosen+1)+'　/　'+list().length+'　·　距尼莫点 '+fmt(s.km)+' 公里</div>'+
-      '<h2>一立方米海水里，<br>有多少粒微塑料？</h2>'+
+      '<h2>每立方米的微塑料粒数</h2>'+
       (local?chips():'<div class="sv-step">'+action("prev","← 上一份")+'<span>'+date(s)+'</span>'+action("next","下一份 →")+'</div>')+
       '<div class="sv-metric">'+value(s)+'</div><p>± 表示论文报告的不确定度。</p>';
     if(s.liters) {
       content+='<div class="sv-volume"><div>实际过滤水量<strong>'+s.liters+' 升</strong></div><div>换成 500 毫升装<strong>约 '+fmt(s.liters*2)+' 瓶</strong></div></div>'+
-        '<p>把浓度换算回这份样本的水量：</p>'+
+        '<p>按过滤水量折算</p>'+
         '<b>'+s.conc+' × '+s.liters+' ÷ 1,000 ≈ '+(s.conc*s.liters/1000).toFixed(2)+' 粒</b>'+
         '<p>按浓度估算的粒数，非滤网上的原始计数。</p>';
     } else content+='<p>公开数据表中这条记录缺少过滤水量，图中仅展示每立方米的浓度估计值。</p>';
@@ -216,12 +222,12 @@
   }
   function sizeView() {
     return '<div><div class="sv-over">环球帆船赛 · 滤网里的微塑料</div>'+
-      '<h2>比一比，<br>微塑料有多小？</h2>'+
+      '<h2>微塑料的大小</h2>'+
       '<p>这次研究检测的是 0.1 至 0.5 毫米的颗粒。选一颗，和直径 0.5 毫米的自动铅笔芯比比看。</p>'+
       '<div class="sv-chips">'+["0.1","0.3","0.5"].map((v,i)=>'<button data-sv="size:'+i+'" aria-pressed="'+(size===i)+'">'+v+' mm</button>').join("")+'</div>'+
       '<div class="sv-step"><span class="sv-val">'+["1/5","3/5","1:1"][size]+'</span>'+
       ["五颗并排，刚好一根铅芯宽。","一颗约有铅芯直径的五分之三。","一颗就和铅芯一样宽。"][size]+'</div>'+
-      action("count","看看水里有多少粒　→","sv-enter")+'</div>'+
+      action("count","样本浓度　→","sv-enter")+'</div>'+
       '<figure>'+lens()+'<figcaption>等比例放大示意 · 橙色表示塑料碎片</figcaption></figure>';
   }
   function scaleView() {
@@ -232,8 +238,8 @@
       return circle+' class="sv-track"/>'+circle+' class="sv-arc" stroke="'+c+'" stroke-dasharray="1 1" stroke-dashoffset="1"/>';
     }).join("");
     return '<div class="sv-scale"><div class="sv-over">全球海洋 · 各种尺寸的塑料</div>'+
-      '<h2>海里有多少塑料？</h2>'+
-      '<p>全球海洋塑料存量约为 7,500 万至 1.99 亿吨。</p>'+
+      '<h2>全球海洋塑料存量</h2>'+
+      '<p>联合国环境规划署估计，海洋中约有 7,500 万至 1.99 亿吨塑料。</p>'+
       '<div class="sv-inline sv-mass"><output for="sv-mass" id="sv-tonnes"></output><span>拖动滑块换算</span></div>'+
       '<input type="range" id="sv-mass" aria-label="海洋塑料存量估计，单位百万吨" min="75" max="199" step="1" value="75">'+
       '<div class="sv-inline sv-limits">'+action("mass:75","下限 · 7,500 万吨")+action("mass:199","上限 · 1.99 亿吨")+'</div>'+
@@ -299,6 +305,7 @@
   }
   function showScale() {
     if(!active())return;
+    atlas.pause();
     mode="scale";
     showLab();
   }
@@ -326,9 +333,9 @@
     const id=e.target.closest("[data-sv]")?.dataset.sv;
     if(!id)return;
     const [cmd,arg]=id.split(":");
-    if(cmd==="global"||cmd==="nemo") {
-      reset(cmd);refresh(1100);
-      if(!e.detail)host.querySelector(local?"#sv-pick":'[data-sv="nemo"]').focus({preventScroll:true});
+    if(["global","nemo","circle","stations","log"].includes(cmd)) {
+      reset(cmd);refresh(cmd==="stations"?null:1100);
+      if(!e.detail)host.querySelector(local?"#sv-pick":"button").focus({preventScroll:true});
     } else if(cmd==="point"||cmd==="prev"||cmd==="next") {
       const i=cmd==="point"?+arg:adjacent(cmd==="next"?1:-1);
       if(lab.open){chosen=i;showLab()}
@@ -356,11 +363,13 @@
   lab.addEventListener("close",()=>{
     stopScale();
     if(active()&&current()){
+      if(atlas.showing())atlas.reset("log");
       refresh(local?null:580);
       host.querySelector('[data-sv="count"]').focus({preventScroll:true});
     }
   });
   const key=e=>{
+    if(host.querySelector(".at")&&!lab.open)return;
     if(e.target.id==="sv-pick"){e.stopPropagation();return}
     if(!active()||!["ArrowLeft","ArrowRight"].includes(e.key))return;
     if(!lab.open&&!e.target.closest("[data-sv]"))return;

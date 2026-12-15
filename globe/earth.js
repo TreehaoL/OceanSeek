@@ -148,6 +148,8 @@
     uniform sampler2D surface;
     uniform highp sampler2DArray atlas;
     uniform highp usampler2D pages;
+    uniform sampler2D fieldData;
+    uniform bool showField;
     uniform float brightness;
     uniform float spacing;
     uniform float radius;
@@ -239,6 +241,11 @@
       float haze = pow(1.-z,2.8);
       base = mix(base,vec3(0.10,0.53,1.0),haze*(0.48+0.43*sun));
       base = mix(base,vec3(0.70,0.97,1.),(0.27+0.69*sun)*exp(-0.004*haloWidth*z*z*65.));
+      // Premultiplied field colors keep transparent shorelines free of dark fringes.
+      if (showField) {
+        vec4 ink = textureLod(fieldData,uv,0.);
+        base = base*(1.-ink.a) + ink.rgb;
+      }
       color = mix(atmosphere,vec4(base,1.),coverage);
     }`;
 
@@ -291,6 +298,15 @@
     gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
     gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
     gl.texImage2D(target,0,gl.R8UI,tileCount,1,0,gl.RED_INTEGER,gl.UNSIGNED_BYTE,table);
+    const showField = param("showField");
+    let uploaded;
+    gl.activeTexture(gl.TEXTURE3);
+    gl.uniform1i(param("fieldData"),3);
+    gl.bindTexture(target,gl.createTexture());
+    gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.REPEAT);
+    gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     tiles.upload = (index,id,img,old)=>{
       gl.activeTexture(gl.TEXTURE1);
       if (!tiles.ids.length) {
@@ -303,6 +319,15 @@
       gl.texSubImage2D(target,0,0,0,tileCount,1,gl.RED_INTEGER,gl.UNSIGNED_BYTE,table);
     };
     return (lat,lon,r,x,y,sx,sy) => {
+      const field = options.field;
+      if (field !== uploaded) {
+        gl.activeTexture(gl.TEXTURE3);
+        // The sampler needs a complete texture even while the layer is off.
+        gl.texImage2D(target,0,gl.RGBA,field?.width ?? 1,field?.height ?? 1,
+          0,gl.RGBA,gl.UNSIGNED_BYTE,field?.rgba ?? null);
+        gl.uniform1i(showField,field ? 1 : 0);
+        uploaded = field;
+      }
       const {width, height} = gl.canvas;
       gl.viewport(0,0,width,height);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -407,6 +432,7 @@
         cache = pen.createImageData(cols,lines);
       }
       const rows = cache.data;
+      const field = options.field, ink = field?.rgba;
       const s = Math.sin(lat), c = Math.cos(lat);
       for (let i=0; i<lines; ++i) {
         const v = (y-top - (i+0.5)*height/lines)/r;
@@ -447,6 +473,13 @@
           rows[b] = (red+(water?3:24))*light + fog*55;
           rows[b+1] = (green*1.17+(water?21+blue*0.33:26))*light+fog*130;
           rows[b+2] = (blue*1.06+(water?52:31))*light + fog*198;
+          if (ink) {
+            const k = 4*((V*field.height|0)*field.width+(U*field.width|0));
+            const bg = 1-ink[k+3]/255;
+            rows[b] = rows[b]*bg+ink[k];
+            rows[b+1] = rows[b+1]*bg+ink[k+1];
+            rows[b+2] = rows[b+2]*bg+ink[k+2];
+          }
           rows[b+3] = 255;
         }
       }
@@ -477,7 +510,7 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.onready = null;
-      this.options = {grid:true,brightness:1};
+      this.options = {grid:true,brightness:1,field:null};
       const gl = canvas.getContext("webgl2",{
         alpha:true, antialias:false, depth:false, preserveDrawingBuffer:true
       });
@@ -499,9 +532,12 @@
       canvas.addEventListener("webglcontextrestored", () => loadAtlas().then(init));
     }
 
-    setOptions({grid,brightness}={}) {
-      if (typeof grid==="boolean") this.options.grid=grid;
-      if (Number.isFinite(brightness)) this.options.brightness=Math.max(0.2,Math.min(2,brightness));
+    setOptions({grid,brightness,field=this.options.field}={}) {
+      const current = this.options;
+      if (typeof grid!=="boolean") grid=current.grid;
+      brightness=Number.isFinite(brightness) ? Math.max(0.2,Math.min(2,brightness)) : current.brightness;
+      if (grid===current.grid && brightness===current.brightness && field===current.field) return;
+      Object.assign(current,{grid,brightness,field});
       this.refresh();
     }
 

@@ -310,7 +310,8 @@
       queue();
     };
   }
-  window.SeaMap={view,start,paint,fly,cancel,center,coord,format,resize,locked:false};
+  const setField=field=>globe.setOptions({field});
+  window.SeaMap={view,start,paint,fly,cancel,center,coord,format,resize,setField,locked:false};
   addEventListener("resize",resize);
   new ResizeObserver(resize).observe(stage);
   new ResizeObserver(queue).observe($("panel"));

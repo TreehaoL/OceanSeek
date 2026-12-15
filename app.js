@@ -33,11 +33,11 @@
     const n=g.shots.length, p=active(), d=g.draft;
     if(d){
       const land=d.shore.land;
-      return heading("第 "+(n+1)+" 次选点",land?"这里是陆地":"就选这里？",land?"把橙点拖到海里，次数照旧。":"按住光点可以拖动，也可以直接点另一片海。")+
+      return heading("第 "+(n+1)+" 次选点",land?"这里是陆地":"确认落点",land?"把橙点拖到海里，次数照旧。":"按住光点可以拖动，也可以直接点另一片海。")+
         '<div class="coords">'+coord(d)+'</div>'+scores()+(land?act("clear","重新选点"):act("commit","确定落点",btn("clear","取消")));
     }
     if(!p){
-      return heading(n?"还剩 "+(3-n)+" 次机会":"反向图寻",n?"再往哪儿走？":"你能离岸<br>多远？",
+      return heading(n?"还剩 "+(3-n)+" 次机会":"反向图寻",n?"选择下一个点":"寻找离岸<br>最远的海",
         n?"转一转地球，找一片比上次更远的海。":"点海面，选一个离陆地最远的地方。三次机会，取最好成绩。小岛也算陆地。")+
         scores()+act("center","选准星位置",btn("random","随机转一转"))+
         (best?'<div class="hint record">个人纪录　'+format(best)+' km</div>':"");
@@ -46,7 +46,7 @@
       const diff=nemo.km-Math.round(leader().shore.km);
       return heading("本局最佳 · 第 "+(g.shots.indexOf(leader())+1)+" 次",diff>0?"还差 "+format(diff)+" km":"找到了！",diff>0?"你的落点离岸 "+distance(leader())+" 公里。尼莫点离最近的陆地约 2,688 公里。":"你找到了尼莫点附近的海！离岸距离约 2,688 公里。")+
         '<div class="keys"><span>你的落点</span><span>尼莫点</span></div>'+scores()+
-        act("solve","看看算法怎么算",btn("again","再来一局"));
+        act("solve","查看搜索过程",btn("again","再来一局"));
     }
     const diff=g.selected?Math.round(p.shore.km)-Math.round(g.shots[g.selected-1].shore.km):0;
     const near=OSDetail.nearest(p.shore.lat,p.shore.lon);
@@ -54,10 +54,10 @@
     const compare=g.selected?(diff?"比上次"+(diff>0?"远 ":"近 ")+format(Math.abs(diff))+" 公里。":"和上次一样远。"):"";
     return heading("第 "+(g.selected+1)+" 次落点"+(n===3?" · 本局结束":""),"离岸 "+distance(p)+" km",(n===3?"本局最远 "+distance(leader())+" 公里。":compare)+where)+
       '<div class="coords">'+coord(p)+'</div>'+scores()+
-      act(n===3?"compare":"next",n===3?"和尼莫点比一比":"继续选点",btn("shore","看最近的岸"));
+      act(n===3?"compare":"next",n===3?"对比尼莫点":"继续选点",btn("shore","看最近的岸"));
   }
   function atlas(){
-    return heading("地图测距",!free?"沿岸探索":free.shore.land?"这里是陆地":"到岸边有多远？",
+    return heading("地图测距",!free?"沿岸探索":free.shore.land?"这里是陆地":"离岸距离",
       !free?"点击海面测量离岸距离。用放大镜查找城市、岛屿或坐标。":free.shore.land?"沿着海岸找一找，在水面上点一下。":"换一个位置试试。")+
       (!free||free.shore.land?'<div class="coords">'+coord(free||M.center())+'</div>':results(free))+
       act("game","回到挑战",free&&!free.shore.land?btn("shore","看最近的岸"):btn("find","查找地点"));
@@ -65,7 +65,7 @@
   function answer(){
     return heading("南太平洋 · 海洋难抵极","尼莫点","从这里出发，往北有两座小岛，往南有一座。到三座岛的距离几乎一样。")+
       stat("到最近的陆地约",format(nemo.km),"km","48°52.6′S　123°23.6′W",replay?"":"点岛名可以放大看。")+
-      (replay?"":act("survey","看环球采样",btn("solve","重算一遍")));
+      (replay?"":act("survey","查看微塑料分布",btn("solve","重算一遍")));
   }
   function panelContent(){
     if(replay){
@@ -98,6 +98,7 @@
     $("play").querySelector("span").textContent=replay?"退出演示":"课堂演示";
     $("aim").hidden=!!(detail||replay||scene===2||scene===1||scene===0&&(active()||g.draft)||scene===3&&free);
     $("meta").textContent=mode===2?"NOAA NCEI 0170967　/　Tanhua 等，2020":"NASA Blue Marble　/　Natural Earth";
+    OSAtlas.sync(mode===2);
     $("legend").textContent=replay?"Esc 退出回放":mode===2?ocean.legend():mode===1?solution?"点岛名放大　·　点海面测距":"按步骤查看搜索过程":"拖动旋转　·　滚轮缩放　·　点击选点";
     if(solving())S.bind(panel,finish);
     M.paint();
@@ -198,7 +199,8 @@
     else{expand=null;M.paint()}
   }
   M.pick=p=>{
-    if(replay||scene===2)return;
+    if(replay)return;
+    if(scene===2){OSAtlas.pick(p);return}
     expand=null;
     if(!scene){
       if(g.shots.length===3)return;
@@ -240,7 +242,7 @@
     views[scene]=detail?null:{...M.view};
     detail=null;expand=null;scene=n;
     solution=n===1&&variant==="answer";
-    if(n===2)ocean.reset(variant==="near"?"nemo":"global");
+    if(n===2)ocean.reset(variant==="near"?"nemo":variant||"global");
     if(solving())S.reset();
     render();
     if(!solving())M.fly(n===0&&views[0]?views[0]:target(),instant?0:760);
@@ -356,11 +358,12 @@
           state.phase="answer";render();M.fly(close(),850);
         }
       }else{
-        const i=t<40?-1:Math.min(3,Math.floor((t-40)/3));
+        const i=t<40?Math.floor((t-34)/2)-4:t<44?-1:Math.min(3,Math.floor((t-44)/2));
         if(state.phase!=="water"||state.i!==i){
           state.phase="water";state.touchedSurvey=true;state.i=i;
-          ocean.reset(i<0?"global":"nemo",Math.max(0,i));
-          render();M.fly(ocean.target(),i>0?0:950);
+          if(i< -1)ocean.reset("global",3+2*(i+4));
+          else ocean.reset(i<0?"circle":"nemo",Math.max(0,i));
+          render();M.fly(ocean.target(),i===-4||i===-1?950:0);
         }
       }
       frame=requestAnimationFrame(tick);
@@ -377,7 +380,7 @@
     if(key==="demo"){play();return}
     if(key==="pearl"){free=null;change(3,true);M.fly(pearl,0)}
     else if(key==="plastic"){change(2,true);ocean.showScale()}
-    else if(key==="log")change(2,true);
+    else if(["log","circle","stations"].includes(key))change(2,true,key);
     else if(key==="near")change(2,true,"near");
     else if(key==="free")change(1,true);
     else if(key==="nemo")change(1,true,"answer");
