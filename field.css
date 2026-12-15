@@ -1,0 +1,123 @@
+#field-link {display:grid;place-items:center;width:32px;height:34px}
+#os-field {
+  --gutter:clamp(18px,4.6vw,36px);
+  color:var(--ink);
+  background:#081e30;
+  width:min(580px,95vw);
+  max-width:95vw;
+  max-height:92vh;
+  max-height:92dvh;
+  border-color:#6faac361;
+  padding:0 var(--gutter) 20px;
+  font-size:16px;
+  line-height:1.5;
+  overscroll-behavior:contain;
+  overflow:auto;
+  scroll-padding-top:60px;
+}
+#os-field .fn-top {
+  display:flex;
+  align-items:center;
+  gap:15px;
+  background:#081e30;
+  border-bottom:1px solid var(--edge);
+  height:58px;
+  position:sticky;
+  top:0;
+  z-index:1;
+  font-size:14px;
+}
+#os-field .fn-top>span {color:var(--sea);margin-right:auto}
+#os-field .fn-top button {
+  width:42px;
+  height:44px;
+  margin-right:-10px;
+  background:none;
+  color:var(--mist);
+}
+#os-field a {display:inline-flex;align-items:center;min-height:42px;text-decoration:none;gap:6px}
+#os-field .fn-top a {color:var(--mist)}
+#os-field h2 {font-size:clamp(23px,5.9vw,33px);line-height:1.32;margin:18px 0 12px;outline:none}
+#os-field p {font-size:inherit;color:#d4e5f0;line-height:1.77;margin:10px 0}
+#os-field figure {margin:15px 0}
+#os-field .fn-art {width:100%;max-height:154px;height:auto;color:#9ce6db}
+#os-field .fn-art text {font:15px var(--mono);stroke:none;fill:var(--ink)}
+#os-field .fn-art .fn-weight {font:600 32px var(--mono);fill:var(--sun)}
+#os-field figcaption {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  color:var(--mist);
+  font-size:13px;
+  margin-top:5px;
+}
+#os-field figcaption a {font-size:14px;text-decoration:underline;text-underline-offset:4px}
+#os-field pre {background:#04121e;border-left:2px solid var(--sea);padding:12px 16px;margin:0}
+#os-field code {font:.96em/1.55 var(--mono);color:#b1eceb}
+#os-field code span {color:var(--sun)}
+#os-field code i {color:#7e9eae}
+#os-field .fn-chart {font-size:14px}
+#os-field .fn-chart div {display:grid;grid-template-columns:5em 1fr 3.3em;align-items:center;gap:8px;padding:4px 0}
+#os-field .fn-chart span {grid-column:2;display:flex;justify-content:space-between;color:var(--mist)}
+#os-field .fn-chart div:not(:last-child) span {background:#193951}
+#os-field .fn-chart i {background:currentColor;height:12px}
+#os-field .fn-chart b {font:600 17px var(--mono);text-align:right}
+#os-field .fn-chart div:first-child :is(span,b) {color:var(--sun)}
+#os-field .fn-chart div:nth-child(2) :is(span,b) {color:var(--sea)}
+#os-field .fn-next {
+  display:flex;
+  justify-content:space-between;
+  border-top:1px solid var(--edge);
+  margin-top:10px;
+  min-height:50px;
+  font-weight:600;
+}
+#os-field .fn-next span {font-size:23px}
+#os-field .fn-links {display:flex;flex-wrap:wrap;gap:0 22px}
+#os-field .fn-links a {font-size:14px;color:var(--mist);min-height:39px}
+#os-field .fn-links span {color:var(--sea)}
+#os-field a:hover,#os-field button:hover {color:white}
+#os-field[data-page="guide"] {width:min(850px,95vw)}
+#os-field .fn-shortcuts {display:flex;gap:22px;font-size:14px}
+#os-field[data-page="guide"] h2 {margin-bottom:0}
+#os-field .fn-groups {display:grid;grid-template-columns:1fr 1fr;gap:16px 32px;margin-top:10px}
+#os-field .fn-groups h3 {
+  border-top:1px solid var(--edge);
+  color:var(--mist);
+  font-size:14px;
+  font-weight:400;
+  margin:0;
+  padding:12px 0 3px;
+}
+#os-field .fn-groups section>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px}
+#os-field .fn-groups a {color:var(--ink);font-size:15px;min-height:44px}
+#os-field .fn-groups a:hover {color:var(--sea)}
+#os-field .fn-groups a span {font:13px var(--mono);color:var(--sea);margin-right:3px}
+@media(max-width:800px) {
+  #os-field .fn-groups {grid-template-columns:1fr;gap:6px}
+}
+@media(max-width:520px) {
+  #os-field {font-size:15px;max-height:95dvh;border-radius:15px}
+  #os-field .fn-top {height:50px;font-size:13px;gap:8px}
+  #os-field h2 {margin-top:13px}
+  #os-field figure {margin:12px 0}
+  #os-field .fn-links a {font-size:13px;min-height:42px}
+  #os-field .fn-groups a {font-size:14px}
+  #os-field .fn-groups h3 {font-size:13px;padding:8px 0 0}
+  #os-field pre {padding:10px 12px;font-size:14px}
+}
+@media(max-width:375px) {
+  .tools {gap:4px}
+  #field-link {width:27px}
+  #os-field .fn-groups a {gap:4px}
+  #os-field .fn-groups a span {font-size:12px}
+}
+@media(max-width:800px) and (max-height:740px) {
+  #os-field[data-page="guide"] {padding-bottom:10px}
+  #os-field[data-page="guide"] .fn-top {height:44px}
+  #os-field[data-page="guide"] h2 {font-size:22px;margin-top:8px}
+  #os-field .fn-groups {margin-top:2px;gap:2px}
+  #os-field .fn-groups h3 {padding-top:4px}
+  #os-field .fn-groups a {min-height:38px}
+}

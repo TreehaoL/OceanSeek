@@ -9,8 +9,9 @@
   <link rel="stylesheet" href="./geo/solver.css">
   <link rel="stylesheet" href="./survey.css?v=6">
   <link rel="stylesheet" href="./recycle.css?v=8">
-  <link rel="stylesheet" href="./board.css?v=12">
-  <link rel="stylesheet" href="./join.css?v=1">
+  <link rel="stylesheet" href="./board.css?v=13">
+  <link rel="stylesheet" href="./islands.css?v=1">
+  <link rel="stylesheet" href="./field.css?v=1">
   <link rel="preload" href="./globe/blue-marble.js" as="script">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
 </head>
@@ -30,6 +31,7 @@
       </nav>
       <div class="tools">
         <button id="play"><svg viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg><span>课堂演示</span></button>
+        <a id="field-link" href="#guide" aria-label="寻海目录" title="寻海目录"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg></a>
         <button id="info" aria-label="课程与资料" title="课程与资料"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7v.5"/></svg></button>
       </div>
     </header>
@@ -70,7 +72,7 @@
     <form method="dialog"><button aria-label="关闭">×</button></form>
     <div class="overline">海洋与人类可持续发展</div>
     <h2 id="noteTitle">海图与数据</h2>
-    <p><a href="#size">对比颗粒大小</a>　<a href="#count">查看滤网样本</a>　<a href="#recycle">台州回收点</a></p>
+    <p><a href="#guide">寻海目录</a>　<a href="#size">对比颗粒大小</a>　<a href="#count">查看滤网样本</a>　<a href="#recycle">台州回收点</a></p>
     <h3>微塑料分布</h3>
     <p>颜色越暖，海面微塑料浓度越高。拖动月份查看季节变化，点海面读取该网格的估算值。</p>
     <h3>采水位置</h3>
@@ -98,20 +100,22 @@
     </details>
   </dialog>
   <noscript>请使用启用 JavaScript 的浏览器打开寻海。</noscript>
+  <script src="./field.js?v=1"></script>
   <script src="./geo/earth-data.js"></script>
   <script src="./geo/geo.js?v=5"></script>
   <script src="./geo/names.js"></script>
-  <script src="./geo/detail.js"></script>
+  <script src="./geo/detail.js?v=6"></script>
   <script src="./globe/earth.js?v=5"></script>
-  <script src="./map.js?v=5"></script>
+  <script src="./map.js?v=6"></script>
+  <script src="./islands-data.js?v=1"></script>
+  <script src="./islands.js?v=1"></script>
   <script src="./geo/solver.js?v=5"></script>
   <script src="./geo/months.js"></script>
   <script src="./geo/surface-data.js"></script>
   <script src="./geo/atlas.js?v=6"></script>
   <script src="./survey.js?v=8"></script>
   <script src="./recycle.js?v=8"></script>
-  <script src="./board.js?v=12"></script>
-  <script src="./join.js?v=1"></script>
-  <script src="./app.js?v=12"></script>
+  <script src="./board.js?v=13"></script>
+  <script src="./app.js?v=15"></script>
 </body>
 </html>

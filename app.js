@@ -11,9 +11,8 @@
   const game=()=>({shots:[],selected:-1,draft:null,compare:false,round:null});
   const S=OSSolver, ocean=OSSurvey;
   let g=game(), free=null, solution=false;
-  let scene=0, detail=null, best=0, views=[], replay=null, frame=0, expand=null;
+  let scene=0, detail=null, views=[], replay=null, frame=0, expand=null;
   const solving=()=>scene===1&&!solution&&!replay;
-  try{best=Number(localStorage.getItem("OceanSeek.best"))||0}catch{}
   const shot=p=>({...p,shore:query(p.lat,p.lon)});
   const leader=()=>g.shots.reduce((a,b)=>a.shore.km>=b.shore.km?a:b);
   const active=()=>scene===0?g.shots[g.selected]:free;
@@ -29,15 +28,12 @@
       return '<button data-act="view'+i+'" '+(p?'aria-pressed="'+current+'"':'disabled')+' class="'+(current?'current':'')+'"><span>第'+"一二三"[i]+'次</span><b>'+(p?distance(p)+' <small>km</small>':'—')+'</b></button>';
     }).join("")+'</div>';
   }
-  function boardLinks(){
-    if(g.draft||!window.OSBoard)return "";
-    const live=OSBoard.classroom;
-    const result=g.round?'<span>本局 <b>'+g.round.score+'</b> 分</span>'+
-      btn("submit",live?"提交分数":"保存分数","ob-submit"):(best?'<span>个人最远 '+format(best)+' km</span>':"");
-    return '<div class="ob-entry">'+result+'<div>'+
-      btn("board",live?"课堂榜":"本机榜","ob-link")+'<span aria-hidden="true"> / </span>'+
-      btn("records","我的分数","ob-link")+
-      (live?"":'<span aria-hidden="true"> / </span><button class="ob-link join-link" data-join-class>加入课堂</button>')+'</div></div>';
+  function historyLink(){
+    if(g.draft)return "";
+    const current=g.round?'<span>本局 <b>'+g.round.score+'</b> 分</span>':"";
+    const best=OSHistory.best;
+    const record=best?'<span>最高 '+best.score+' 分</span>':"";
+    return '<div class="ob-entry">'+current+record+btn("records","历史分数","ob-link")+'</div>';
   }
   function challenge(){
     const n=g.shots.length, p=active(), d=g.draft;
@@ -73,7 +69,7 @@
   }
   function answer(){
     return heading("南太平洋 · 海洋难抵极","尼莫点","从这里出发，往北有两座小岛，往南有一座。到三座岛的距离几乎一样。")+
-      stat("到最近的陆地约",format(nemo.km),"km","48°52.6′S　123°23.6′W",replay?"":"点岛名可以放大看。")+
+      stat("到最近的陆地约",format(nemo.km),"km","48°52.6′S　123°23.6′W",replay?"":small()?"轻点岛名，看看当地的塑料污染记录。":"鼠标移到岛名上可看污染记录，点击可放大。")+
       (replay?"":act("survey","查看圆内的水样",btn("solve","重算一遍")));
   }
   function panelContent(){
@@ -89,7 +85,7 @@
         detail.island?a.en:near?"从橙点到"+near.name+"的地图标记约 "+format(near.km)+" 公里。":"橙点标出了离你最近的岸边。")+
         '<div class="coords">'+coord(a)+'</div>'+act("back",detail.island?"回到尼莫点":"回到落点",btn("find","查找地点"));
     }
-    return [()=>challenge()+boardLinks(),solution?answer:()=>S.html(),()=>ocean.panel(),atlas][scene]();
+    return [()=>challenge()+historyLink(),solution?answer:()=>S.html(),()=>ocean.panel(),atlas][scene]();
   }
   function finish(){
     S.stop();solution=true;render();address();M.fly(close(),1050);
@@ -108,7 +104,7 @@
     $("aim").hidden=!!(detail||replay||scene===2||scene===1||scene===0&&(active()||g.draft)||scene===3&&free);
     $("meta").textContent=mode===2?"NOAA NCEI 0170967　/　Tanhua 等，2020":"NASA Blue Marble　/　Natural Earth";
     OSAtlas.sync(mode===2);
-    $("legend").textContent=replay?"Esc 退出回放":mode===2?ocean.legend():mode===1?solution?"点岛名放大　·　点海面测距":"按步骤查看搜索过程":"拖动旋转　·　滚轮缩放　·　点击选点";
+    $("legend").textContent=replay?"Esc 退出回放":mode===2?ocean.legend():mode===1?solution?"查看小岛　·　点海面测距":"按步骤查看搜索过程":"拖动旋转　·　滚轮缩放　·　点击选点";
     if(solving())S.bind(panel,finish);
     M.paint();
   }
@@ -135,6 +131,8 @@
     });
   }
   M.overlay=a=>{
+    const shore=scene===3?free?.shore:scene===0&&!g.compare&&!g.draft?active()?.shore:null;
+    window.OSIslands?.context({detail,shore:detail?null:shore});
     if(replay){
       if(replay.phase==="trial")pointLayer(a,replay.point,replay.progress);
       else if(replay.phase==="grid")S.draw(a,replay.i);
@@ -225,11 +223,7 @@
     const p=g.draft;
     g.selected=g.shots.push(p)-1;
     g.draft=null;
-    if(g.shots.length===3)g.round=window.OSBoard?.save(g.shots);
-    if(p.shore.km>best){
-      best=p.shore.km;
-      try{localStorage.setItem("OceanSeek.best",String(best))}catch{}
-    }
+    if(g.shots.length===3)g.round=OSHistory.save(g.shots);
     reveal(p);
   }
   function review(i){
@@ -263,9 +257,7 @@
     try{history.replaceState(null,"","#"+hash)}catch{}
   }
   const actions={
-    board:()=>OSBoard.open("rank"),
-    records:()=>OSBoard.open("history"),
-    submit:()=>OSBoard.open("submit",g.round),
+    records:()=>OSHistory.open(),
     center:()=>M.pick(M.center()),
     random:()=>M.fly({lat:Math.random()*112-56,lon:Math.random()*360-180,zoom:1},950),
     commit,clear:()=>{g.draft=null;render()},
@@ -396,17 +388,19 @@
       try{history.replaceState(null,"",url)}catch{}
     }
     if($("notes").open)$("notes").close();
-    if(key!=="board")window.OSBoard?.close();
+    if($("places").open)$("places").close();
+    if(!OSField.has(key))OSField.close();
+    if(key!=="history"&&key!=="board")OSHistory.close();
     if(key!=="recycle")OSRecycle.close();
     if($("sv-lab").open)$("sv-lab").close();
     if(key==="demo"){play();return}
-    if(key.startsWith("round=")&&window.OSBoard?.classroom){
-      history.replaceState(null,"",location.pathname);
+    if(OSField.has(key)){
       change(0,true);
-      OSClassroom.restore(key.slice(6));
-    }else if(key==="board"&&window.OSBoard){
+      history.replaceState(null,"","#"+key);
+      OSField.open(key);
+    }else if(key==="history"||key==="board"){
       change(0,true);
-      OSBoard.open("rank",null,false);
+      OSHistory.open(false);
     }else if(key==="recycle"){
       change(0,true);
       OSRecycle.open();

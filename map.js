@@ -125,6 +125,7 @@
     $("in").disabled=view.zoom>=63.999;
   }
   function paint(){
+    const islandLabels=[];
     if(!w)return;
     if(raf)cancelAnimationFrame(raf);raf=0;
     layout();
@@ -144,9 +145,11 @@
       pen.save();
       const bounds=[...exclude,...noText,{x:0,y:0,w,h:top},{x:0,y:bottom,w,h:h-bottom}];
       if(!small)bounds.push({x:0,y:0,w:w*.36,h});
-      OSDetail.draw(pen,{...api,...view,coasts:settings.coasts,labels:settings.labels,exclude:bounds});
+      OSDetail.draw(pen,{...api,...view,coasts:settings.coasts,labels:settings.labels,exclude:bounds,
+        onLabel:(name,box)=>islandLabels.push({name,...box})});
       pen.restore();
     }
+    window.OSIslands?.draw(api,islandLabels);
     if(small)pen.restore();
     $("aim").style.left=cx+"px";$("aim").style.top=cy+"px";
     $("ruler").style.top=(bottom-38)+"px";
@@ -270,7 +273,9 @@
       window.SeaMap.dropDraft();
     }else if(!moved&&e.type==="pointerup"&&!window.SeaMap.locked){
       const hit=closest(pt),p=invert(pt.x,pt.y);
-      if(hit)hit.onClick();else if(p)window.SeaMap.pick?.(p);
+      if(!window.OSIslands?.tap(pt,e.pointerType,hit)){
+        if(hit)hit.onClick();else if(p)window.SeaMap.pick?.(p);
+      }
     }
     map.style.cursor="crosshair";resetGesture();
   }

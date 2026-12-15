@@ -61,7 +61,7 @@
     return widths.get(key);
   }
 
-  function drawLabels(ctx, {project, zoom=1, small, w,h,cx,cy,r,exclude=[]}) {
+  function drawLabels(ctx, {project, zoom=1, small, w,h,cx,cy,r,exclude=[],onLabel}) {
     const taken = [...(exclude || [])], visible = [];
     const level = zoom * (small ? .82 : 1);
     const pad = small ? 5 : 8;
@@ -103,6 +103,7 @@
         if (!fits(box)) continue;
         taken.push(box);
         visible.push(name);
+        onLabel?.(name,box);
         ctx.globalAlpha = Math.min(1, (p.z - .13)*5) * (ocean ? .81 : .98);
         ctx.lineWidth = ocean ? 3.8 : 3.4;
         ctx.strokeStyle = 'rgba(2,16,32,.9)';

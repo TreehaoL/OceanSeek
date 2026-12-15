@@ -4,8 +4,3 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
-*.sqlite*
-*.db
-*.db-*
-/classroom/node.exe
-/classroom/NODE-LICENSE.txt
