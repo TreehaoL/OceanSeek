@@ -39,11 +39,11 @@
       return;
     }
     url.searchParams.delete("p");
-    url.hash = scores ? "history" : key;
+    url.hash = key;
     history.replaceState(null, "", url);
     stage.dataset.light = "true";
     if (field) OSField.open(key);
-    else if (scores) OSHistory.open(false);
+    else if (scores) OSHistory.open(false,key);
     else OSRecycle.open();
     stage.dataset.ready = "true";
   }
@@ -59,7 +59,7 @@
       "./globe/earth.js?v=6","./map.js?v=6","./islands-data.js?v=1","./islands.js?v=1",
       "./geo/solver.js?v=5"
     ];
-    srcs.push("./geo/atlas.js?v=8","./survey.js?v=9","./app.js?v=17");
+    srcs.push("./geo/atlas.js?v=8","./survey.js?v=9","./app.js?v=18");
     Promise.all(srcs.map(script)).catch(() => {
       document.getElementById("panel").innerHTML =
         '<h1>海图加载中断</h1><button class="action" type="button">重新加载</button>';

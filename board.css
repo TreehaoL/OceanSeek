@@ -10,6 +10,8 @@
 .ob-entry b {font:600 1.2em var(--mono);color:var(--sun)}
 .ob-entry button {min-height:40px;color:var(--sea)}
 .ob-entry button:hover {color:var(--ink)}
+.ob-entry button + button {border-bottom:1px solid currentColor;color:var(--sun)}
+.ob-entry {flex-wrap:wrap}
 #os-history {
   width:min(510px,94vw);
   max-width:94vw;
@@ -28,6 +30,7 @@
   justify-content:space-between;
   background:#0a1c2c;
   height:70px;
+  z-index:1;
 }
 #os-history h2 {font-size:clamp(24px,5vw,30px);margin:0}
 #os-history button {width:auto;min-height:44px;background:none;border-radius:0;font:inherit;color:var(--mist)}
@@ -49,10 +52,24 @@
 #os-history :is(th,td):first-child {text-align:left}
 #os-history td:nth-child(2) {color:var(--sun);font-weight:600}
 #os-history td:not(:first-child) {font-family:var(--mono)}
+#ob-form {position:static;float:none;margin:16px 0 6px;padding:14px;background:#87e8dc0c;border-left:2px solid var(--sea)}
+#ob-form label,#ob-status {color:var(--sea)}
+#ob-form div,.ob-tools {display:flex;gap:12px;align-items:center;justify-content:space-between}
+#ob-form div {margin:9px 0}
+#ob-form input {min-width:0;width:100%;border:1px solid #53778f;background:#041524;color:var(--ink);border-radius:6px;padding:10px;font:inherit;font-size:16px}
+#os-history #ob-form button {flex-shrink:0;font-weight:600;background:var(--sea);color:var(--base);padding:0 12px;border-radius:6px}
+#os-history .ob-tools button {flex-shrink:0;color:var(--sea)}
+#ob-links {margin-top:14px;border-top:1px solid var(--edge);padding-top:6px}
+#ob-links a {text-decoration:none}
+#os-history #ob-table :is(th,td):nth-child(2) {font:inherit;text-align:left;color:inherit;overflow-wrap:anywhere;max-width:9em;padding-left:8px}
+#os-history #ob-table :is(th,td):not(:nth-child(2)) {white-space:nowrap;width:1%;padding-right:5px}
+#os-history #ob-table :is(th,td):last-child {padding:0 0 0 9px}
+#ob-table tr.top {color:var(--sun)}
+#ob-table td:nth-child(3) {font-weight:bold}
 @media(max-width:800px) {
   .ob-entry {margin-top:4px;gap:12px}
   .ob-entry button {min-height:36px}
-  .ob-entry button:not(:first-child) {margin-left:auto}
+  .ob-entry span + button {margin-left:auto}
 }
 @media(max-width:395px) {
   .ob-entry {gap:8px}

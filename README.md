@@ -33,6 +33,10 @@
 
 第三次落点确认后，当前浏览器自动保存本局分数和最远离岸距离。打开[历史分数](https://treehaol.github.io/OceanSeek/?p=history)，可以查看个人最佳和最近 20 局的记录。
 
+课堂活动时，完成一局后点「提交上榜」，填昵称并提交。[课堂榜](https://treehaol.github.io/OceanSeek/?p=board)按分数排名，同分并列。[投屏页](https://treehaol.github.io/OceanSeek/screen.html)显示游戏二维码，每 3 秒刷新，最多展示前 200 人。
+
+只有主动提交才会发送昵称、本局的三个地图落点和浏览器随机标识。服务器复算离岸距离，按标识的摘要保存最高分、最远距离、昵称和更新时间。可用原浏览器撤回上榜记录，个人历史保留。更换浏览器或清除站点数据会失去原标识。
+
 ## 海水里的微塑料
 
 课堂可以直接打开[颗粒与铅芯的尺寸对比](https://treehaol.github.io/OceanSeek/?p=size)、[四份水样的浓度](https://treehaol.github.io/OceanSeek/?p=count)和[台州回收点](https://treehaol.github.io/OceanSeek/?p=recycle)。回收金额按[《瞭望》2025 年大陈岛报道](https://lw.news.cn/20250616/74b220c9d82d42b7b820d26c464df886/c.html)中的价格换算，在浏览器本地完成。

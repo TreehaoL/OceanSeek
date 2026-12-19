@@ -35,7 +35,8 @@
     const current=g.round?'<span>本局 <b>'+g.round.score+'</b> 分</span>':"";
     const best=OSHistory.best;
     const record=best?'<span>最高 '+best.score+' 分</span>':"";
-    return '<div class="ob-entry">'+current+record+btn("records","历史分数","ob-link")+'</div>';
+    const board=OSBoard.enabled?btn("board",g.round?"提交上榜":"课堂榜","ob-link"):"";
+    return '<div class="ob-entry">'+current+(current&&board?"":record)+btn("records","历史分数","ob-link")+board+'</div>';
   }
   function challenge(){
     const n=g.shots.length, p=active(), d=g.draft;
@@ -301,6 +302,7 @@
   }
   const actions={
     records:()=>OSHistory.open(),
+    board:()=>OSHistory.open(true,"board"),
     center:()=>M.pick(M.center()),
     random:()=>M.fly({lat:Math.random()*112-56,lon:Math.random()*360-180,zoom:1},950),
     commit,clear:()=>{g.draft=null;render()},
@@ -445,7 +447,7 @@
       OSField.open(key);
     }else if(key==="history"||key==="board"){
       change(0,true);
-      OSHistory.open(false);
+      OSHistory.open(false,key);
     }else if(key==="recycle"){
       change(0,true);
       OSRecycle.open();
